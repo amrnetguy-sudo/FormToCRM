@@ -222,6 +222,65 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 		return $this->subscribe( $props['email'], $submission, $cfg );
 	}
 
+	/**
+	 * Contact property types from HubSpot: name => type (e.g. date, datetime, string). Cached 1 hour.
+	 * Empty array if they can't be read (then values are sent as they are).
+	 */
+	private function property_types() {
+		$cached = get_transient( 'fsc_hs_prop_types' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$resp = $this->request( 'GET', self::API . 'properties/contacts', array( 'headers' => $this->headers() ) );
+		if ( 200 !== $this->code( $resp ) ) {
+			return array();
+		}
+		$data  = $this->json_body( $resp );
+		$types = array();
+		foreach ( (array) ( isset( $data['results'] ) ? $data['results'] : array() ) as $p ) {
+			if ( ! empty( $p['name'] ) && ! empty( $p['type'] ) ) {
+				$types[ $p['name'] ] = $p['type'];
+			}
+		}
+		set_transient( 'fsc_hs_prop_types', $types, HOUR_IN_SECONDS );
+		return $types;
+	}
+
+	/**
+	 * HubSpot "date" properties only take midnight UTC. Turn any date or date-time value into the
+	 * site's local calendar day, sent as midnight UTC in milliseconds. "datetime" properties get
+	 * the exact moment in milliseconds. Values that don't look like dates are left alone.
+	 */
+	public function format_dates( $props ) {
+		$types = $this->property_types();
+		foreach ( $props as $name => $value ) {
+			$type = isset( $types[ $name ] ) ? $types[ $name ] : '';
+			if ( ( 'date' !== $type && 'datetime' !== $type ) || '' === trim( (string) $value ) ) {
+				continue;
+			}
+			$value = trim( (string) $value );
+			if ( preg_match( '/^\d{12,14}$/', $value ) ) {
+				$ts = (int) floor( (int) $value / 1000 ); // Already milliseconds.
+			} elseif ( 'date' === $type && preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value ) ) {
+				$props[ $name ] = (string) ( strtotime( $value . ' 00:00:00 UTC' ) * 1000 ); // A plain date: keep that day.
+				continue;
+			} else {
+				$dt = date_create( $value, wp_timezone() ); // Times without a zone are the site's local time.
+				if ( ! $dt ) {
+					continue;
+				}
+				$ts = $dt->getTimestamp();
+			}
+			if ( 'date' === $type ) {
+				$day            = wp_date( 'Y-m-d', $ts ); // The site's local day.
+				$props[ $name ] = (string) ( strtotime( $day . ' 00:00:00 UTC' ) * 1000 );
+			} else {
+				$props[ $name ] = (string) ( $ts * 1000 );
+			}
+		}
+		return $props;
+	}
+
 	public function available_fields( $cfg ) {
 		if ( '' === $this->credential() ) {
 			return array( 'email', 'firstname', 'lastname', 'phone' );
@@ -252,6 +311,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 		if ( isset( $props['email'] ) ) {
 			$props['email'] = strtolower( trim( $props['email'] ) );
 		}
+		$props = $this->format_dates( $props );
 
 		$resp = $this->request(
 			'POST',

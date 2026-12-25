@@ -4,7 +4,7 @@ Tags: formidable, google sheets, mailchimp, hubspot, sync
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,9 @@ An encrypted copy of each tracked submission's mapped fields is kept so retries 
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.4.1 =
+* HubSpot: dates are now sent the way each property expects. Date-only properties get the site's local day (HubSpot needs midnight UTC); date-and-time properties get the exact time. Fixes "INVALID_DATE ... not midnight" errors.
 
 = 0.4.0 =
 * Email check (spam protection), on by default: before anything is sent, the email must have a valid format, a domain that can receive email (MX or A record), and not be a throwaway service (about 12,000 domains, plus your own list). Failing submissions are kept as Blocked with the reason, with a "Send anyway" button. DNS outages are retried, never treated as fake. Also applies to Send older entries. Purge can optionally delete Blocked submissions.
