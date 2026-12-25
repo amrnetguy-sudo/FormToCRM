@@ -15,7 +15,7 @@ class FSC_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
-		foreach ( array( 'save_settings', 'test', 'save_form', 'retry', 'purge', 'run_now', 'backfill', 'backfill_cancel' ) as $a ) {
+		foreach ( array( 'save_settings', 'test', 'save_form', 'retry', 'purge', 'run_now', 'backfill', 'backfill_cancel', 'send_anyway' ) as $a ) {
 			add_action( 'admin_post_fsc_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 		add_action( 'admin_notices', array( __CLASS__, 'dependency_notice' ) );
@@ -82,6 +82,7 @@ class FSC_Admin {
 			'success' => __( 'Success', 'form-sync-core' ),
 			'failed'  => __( 'Failed', 'form-sync-core' ),
 			'na'      => __( 'Not applicable', 'form-sync-core' ),
+			'blocked' => __( 'Blocked (email check)', 'form-sync-core' ),
 		);
 		return '<span class="fsc-badge fsc-' . esc_attr( $status ) . '">' . esc_html( isset( $labels[ $status ] ) ? $labels[ $status ] : $status ) . '</span>';
 	}
@@ -163,6 +164,21 @@ class FSC_Admin {
 					<td><input id="fsc-stale" type="number" min="1" max="365" name="stale_days" value="<?php echo esc_attr( $s['stale_days'] ); ?>" class="small-text"></td>
 				</tr>
 			</table>
+
+			<h2><?php esc_html_e( 'Email check (spam protection)', 'form-sync-core' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Before sending, Form Sync checks the email address: valid format, a domain that can receive email, and not a throwaway address. Submissions that fail are kept as "Blocked" with the reason, and you can send them anyway. This cannot prove that a mailbox exists at a real provider such as Gmail.', 'form-sync-core' ); ?></p>
+			<table class="form-table">
+				<tr>
+					<th><?php esc_html_e( 'Check emails', 'form-sync-core' ); ?></th>
+					<td><label><input type="checkbox" name="ec_enabled" value="1" <?php checked( ! empty( $s['email_check']['enabled'] ) ); ?>> <?php esc_html_e( 'Block addresses whose domain cannot receive email', 'form-sync-core' ); ?></label><br>
+					<label><input type="checkbox" name="ec_disposable" value="1" <?php checked( ! empty( $s['email_check']['block_disposable'] ) ); ?>> <?php esc_html_e( 'Also block throwaway email services (Mailinator, 10minutemail and about 12,000 others)', 'form-sync-core' ); ?></label></td>
+				</tr>
+				<tr>
+					<th><label for="fsc-extra"><?php esc_html_e( 'Extra domains to block', 'form-sync-core' ); ?></label></th>
+					<td><textarea id="fsc-extra" name="ec_extra" rows="3" class="large-text code" placeholder="spamdomain.com"><?php echo esc_textarea( $s['email_check']['extra_blocked'] ); ?></textarea>
+					<p class="description"><?php esc_html_e( 'One per line. Use this for spam domains you keep seeing.', 'form-sync-core' ); ?></p></td>
+				</tr>
+			</table>
 			<?php submit_button( __( 'Save settings', 'form-sync-core' ) ); ?>
 		</form>
 		<p class="description">
@@ -216,6 +232,15 @@ class FSC_Admin {
 		$delays                     = array_values( array_filter( array_map( 'absint', explode( ',', $delays ) ) ) );
 		$s['retry']['delays']       = $delays ? array_slice( $delays, 0, 20 ) : FSC_Settings::defaults()['retry']['delays'];
 		$s['stale_days']            = min( 365, max( 1, isset( $_POST['stale_days'] ) ? absint( $_POST['stale_days'] ) : 7 ) );
+		$extra                      = isset( $_POST['ec_extra'] ) ? strtolower( sanitize_textarea_field( wp_unslash( $_POST['ec_extra'] ) ) ) : '';
+		$extra                      = array_filter( array_map( 'trim', preg_split( '/[\s,]+/', $extra ) ), static function ( $d ) {
+			return (bool) preg_match( '/^[a-z0-9.-]+\.[a-z]{2,}$/', $d );
+		} );
+		$s['email_check']           = array(
+			'enabled'          => ! empty( $_POST['ec_enabled'] ),
+			'block_disposable' => ! empty( $_POST['ec_disposable'] ),
+			'extra_blocked'    => implode( "\n", array_unique( $extra ) ),
+		);
 		FSC_Settings::save( $s );
 
 		// A destination switched off globally is removed from every form's chain for pending results.
@@ -517,14 +542,14 @@ class FSC_Admin {
 		if ( ! $by ) {
 			echo '<p>' . esc_html__( 'No submissions yet. Connect a form under Form Sync > Forms, then submit it.', 'form-sync-core' ) . '</p>';
 		} else {
-			echo '<table class="widefat striped fsc-table"><thead><tr><th>' . esc_html__( 'Form', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Success', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Pending', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Failed', 'form-sync-core' ) . '</th></tr></thead><tbody>';
+			echo '<table class="widefat striped fsc-table"><thead><tr><th>' . esc_html__( 'Form', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Success', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Pending', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Failed', 'form-sync-core' ) . '</th><th>' . esc_html__( 'Blocked', 'form-sync-core' ) . '</th></tr></thead><tbody>';
 			foreach ( $by as $key => $states ) {
 				echo '<tr><td>' . esc_html( isset( $forms[ $key ] ) ? $forms[ $key ] : $key ) . '</td>';
-				foreach ( array( 'success', 'pending', 'failed' ) as $st ) {
+				foreach ( array( 'success', 'pending', 'failed', 'blocked' ) as $st ) {
 					$n    = isset( $states[ $st ] ) ? (int) $states[ $st ]->n : 0;
 					$cls  = '';
 					$note = '';
-					if ( $n && 'success' !== $st ) {
+					if ( $n && in_array( $st, array( 'pending', 'failed' ), true ) ) {
 						$age  = FSC_Util::age_seconds( $states[ $st ]->oldest );
 						$cls  = $age > $stale ? ' class="fsc-stale"' : '';
 						/* translators: %s age */
@@ -563,7 +588,7 @@ class FSC_Admin {
 		<h2><?php esc_html_e( 'Recent submissions', 'form-sync-core' ); ?></h2>
 		<p class="subsubsub">
 			<?php
-			$links = array( '' => __( 'All', 'form-sync-core' ), 'pending' => __( 'Pending', 'form-sync-core' ), 'failed' => __( 'Failed', 'form-sync-core' ), 'success' => __( 'Success', 'form-sync-core' ) );
+			$links = array( '' => __( 'All', 'form-sync-core' ), 'pending' => __( 'Pending', 'form-sync-core' ), 'failed' => __( 'Failed', 'form-sync-core' ), 'blocked' => __( 'Blocked', 'form-sync-core' ), 'success' => __( 'Success', 'form-sync-core' ) );
 			$out   = array();
 			foreach ( $links as $k => $l ) {
 				$out[] = '<a href="' . esc_url( add_query_arg( array( 'page' => 'fsc-status', 'state' => $k, 'form' => $fform ), admin_url( 'admin.php' ) ) ) . '"' . ( $k === $filter ? ' class="current"' : '' ) . '>' . esc_html( $l ) . '</a>';
@@ -584,7 +609,7 @@ class FSC_Admin {
 				<tr><td colspan="5"><?php esc_html_e( 'Nothing here.', 'form-sync-core' ); ?></td></tr>
 			<?php endif; ?>
 			<?php foreach ( $rows as $r ) : ?>
-				<?php $is_stale = 'success' !== $r->state && FSC_Util::age_seconds( $r->received_at ) > $stale; ?>
+				<?php $is_stale = in_array( $r->state, array( 'pending', 'failed' ), true ) && FSC_Util::age_seconds( $r->received_at ) > $stale; ?>
 				<tr<?php echo $is_stale ? ' class="fsc-stale"' : ''; ?>>
 					<td><?php echo esc_html( FSC_Util::local( $r->received_at ) ); ?><br><span class="description"><?php echo esc_html( sprintf( /* translators: %s age */ __( '%s ago', 'form-sync-core' ), FSC_Util::age( $r->received_at ) ) ); ?></span></td>
 					<td><?php echo esc_html( isset( $forms[ $r->source . ':' . $r->form_id ] ) ? $forms[ $r->source . ':' . $r->form_id ] : $r->form_id ); ?><br><span class="description">#<?php echo esc_html( $r->submission_id ); ?></span></td>
@@ -616,6 +641,13 @@ class FSC_Admin {
 								<input type="hidden" name="id" value="<?php echo esc_attr( $r->id ); ?>">
 								<?php wp_nonce_field( 'fsc_retry' ); ?>
 								<button class="button"><?php esc_html_e( 'Retry now', 'form-sync-core' ); ?></button>
+							</form>
+						<?php elseif ( 'blocked' === $r->state ) : ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="fsc_send_anyway">
+								<input type="hidden" name="id" value="<?php echo esc_attr( $r->id ); ?>">
+								<?php wp_nonce_field( 'fsc_send_anyway' ); ?>
+								<button class="button"><?php esc_html_e( 'Send anyway', 'form-sync-core' ); ?></button>
 							</form>
 						<?php endif; ?>
 					</td>
@@ -679,6 +711,17 @@ class FSC_Admin {
 		/* translators: %d count */
 		self::flash( 'success', sprintf( _n( 'Processed %d submission.', 'Processed %d submissions.', $n, 'form-sync-core' ), $n ) );
 		self::back( 'fsc-status' );
+	}
+
+	public static function handle_send_anyway() {
+		self::guard( 'fsc_send_anyway' );
+		$id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+		if ( $id && FSC_Submission::send_anyway( $id ) ) {
+			self::flash( 'success', __( 'Sending it anyway. Refresh in a minute to see the result.', 'form-sync-core' ) );
+		} else {
+			self::flash( 'error', __( 'Only Blocked submissions can be sent anyway.', 'form-sync-core' ) );
+		}
+		self::back( 'fsc-status', array( 'state' => 'blocked' ) );
 	}
 
 	public static function handle_retry() {
@@ -848,13 +891,14 @@ class FSC_Admin {
 			<p><label><?php esc_html_e( 'Received from', 'form-sync-core' ); ?> <input type="date" name="from" value="<?php echo esc_attr( $p['from'] ); ?>"></label>
 				<label><?php esc_html_e( 'to', 'form-sync-core' ); ?> <input type="date" name="to" value="<?php echo esc_attr( $p['to'] ); ?>"></label>
 				<span class="description"><?php esc_html_e( '(optional)', 'form-sync-core' ); ?></span></p>
+			<p><label><input type="checkbox" name="blocked" value="1" <?php checked( $p['blocked'] ); ?>> <?php esc_html_e( 'Also delete Blocked submissions (failed the email check, never sent anywhere)', 'form-sync-core' ); ?></label></p>
 			<p><label><input type="checkbox" name="preinstall" value="1" <?php checked( $p['preinstall'] ); ?>> <?php esc_html_e( 'Also delete entries from before this plugin was installed (they were never synced), older than:', 'form-sync-core' ); ?></label>
 				<input type="date" name="preinstall_before" value="<?php echo esc_attr( $p['preinstall_before'] ); ?>"></p>
 			<p><button class="button"><?php esc_html_e( 'Show what would be deleted', 'form-sync-core' ); ?></button></p>
 		</form>
 
 		<?php if ( $preview ) : ?>
-			<?php $total = $preview['delete'] + $preview['preinstall']; ?>
+			<?php $total = $preview['delete'] + $preview['preinstall'] + ( $p['blocked'] ? $preview['blocked'] : 0 ); ?>
 			<div class="fsc-card">
 				<h2><?php esc_html_e( 'Summary', 'form-sync-core' ); ?></h2>
 				<ul class="fsc-summary">
@@ -865,6 +909,7 @@ class FSC_Admin {
 					<?php endif; ?>
 					<li><strong><?php echo (int) $preview['pending']; ?></strong> <?php esc_html_e( 'Pending submissions will be kept', 'form-sync-core' ); ?></li>
 					<li><strong><?php echo (int) $preview['failed']; ?></strong> <?php esc_html_e( 'Failed submissions will be kept', 'form-sync-core' ); ?></li>
+					<li><strong><?php echo (int) $preview['blocked']; ?></strong> <?php echo $p['blocked'] ? esc_html__( 'Blocked submissions will be deleted', 'form-sync-core' ) : esc_html__( 'Blocked submissions will be kept', 'form-sync-core' ); ?></li>
 				</ul>
 				<?php if ( $total > 0 ) : ?>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="fsc-purge-form">
@@ -875,6 +920,9 @@ class FSC_Admin {
 						<?php endforeach; ?>
 						<?php if ( $p['preinstall'] ) : ?>
 							<input type="hidden" name="preinstall" value="1">
+						<?php endif; ?>
+						<?php if ( $p['blocked'] ) : ?>
+							<input type="hidden" name="blocked" value="1">
 						<?php endif; ?>
 						<p><label><input type="checkbox" name="confirm" value="1" id="fsc-confirm"> <?php esc_html_e( 'I have checked that these submissions exist in my destinations. I understand that once deleted here, there is no record of them on this site.', 'form-sync-core' ); ?></label></p>
 						<p class="description"><?php esc_html_e( 'After deleting, the tables are optimized. This may take a moment on large tables.', 'form-sync-core' ); ?></p>

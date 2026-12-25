@@ -19,3 +19,4 @@
 .fsc-progress span{display:block;height:100%;background:#2271b1}
 .button.button-danger{background:#b32d2e;border-color:#b32d2e}
 .button.button-danger:disabled{background:#ccc !important;border-color:#ccc !important}
+.fsc-badge.fsc-blocked{background:#e6e0f5;color:#4b2a8a}

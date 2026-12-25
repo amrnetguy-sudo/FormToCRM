@@ -4,7 +4,7 @@ Tags: formidable, google sheets, mailchimp, hubspot, sync
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,6 +38,10 @@ Keys can also go in wp-config.php instead of the database:
 
 Keys saved in the database are encrypted with your site's WordPress salts. If you change the salts, paste the keys again.
 
+== Email check ==
+
+The email check uses your server's own DNS lookups and a bundled list of throwaway domains (data/disposable-domains.txt, from the CC0 disposable-email-domains project). No address is sent to any outside checking service. It cannot prove a mailbox exists at a real provider such as Gmail.
+
 == External services ==
 
 This plugin sends form data only to the services you turn on and connect to a form.
@@ -63,6 +67,9 @@ An encrypted copy of each tracked submission's mapped fields is kept so retries 
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.4.0 =
+* Email check (spam protection), on by default: before anything is sent, the email must have a valid format, a domain that can receive email (MX or A record), and not be a throwaway service (about 12,000 domains, plus your own list). Failing submissions are kept as Blocked with the reason, with a "Send anyway" button. DNS outages are retried, never treated as fake. Also applies to Send older entries. Purge can optionally delete Blocked submissions.
 
 = 0.3.0 =
 * HubSpot: pick a newsletter (subscription type) per form, so each website can have its own. Optional "only subscribe when this field is filled in" for contact forms with a sign-up checkbox. People who unsubscribed (from that newsletter or from all email) are never re-subscribed.

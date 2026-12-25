@@ -31,7 +31,12 @@ class FSC_Settings {
 				'max_attempts' => 5,
 				'delays'       => array( 1, 5, 30, 120 ), // Minutes between attempts.
 			),
-			'stale_days' => 7,
+			'stale_days'  => 7,
+			'email_check' => array(
+				'enabled'          => true,
+				'block_disposable' => true,
+				'extra_blocked'    => '',
+			),
 		);
 	}
 
@@ -40,6 +45,7 @@ class FSC_Settings {
 		$s     = wp_parse_args( is_array( $saved ) ? $saved : array(), self::defaults() );
 		$s['enabled'] = wp_parse_args( (array) $s['enabled'], self::defaults()['enabled'] );
 		$s['retry']   = wp_parse_args( (array) $s['retry'], self::defaults()['retry'] );
+		$s['email_check'] = wp_parse_args( (array) $s['email_check'], self::defaults()['email_check'] );
 		return $s;
 	}
 

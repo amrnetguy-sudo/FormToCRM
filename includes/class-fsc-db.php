@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 class FSC_DB {
 
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 
 	public static function t( $name ) {
 		global $wpdb;
@@ -35,6 +35,7 @@ class FSC_DB {
 			received_at datetime NOT NULL,
 			state varchar(10) NOT NULL DEFAULT 'pending',
 			payload longtext NULL,
+			email_check varchar(10) NULL,
 			lock_until datetime NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),
