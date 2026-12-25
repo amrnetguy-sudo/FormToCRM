@@ -9,8 +9,8 @@ defined( 'ABSPATH' ) || exit;
 
 class FSC_Submission {
 
-	const STATES      = array( 'pending', 'success', 'failed' );
-	const DEST_STATES = array( 'pending', 'success', 'failed', 'na' );
+	const STATES      = array( 'pending', 'success', 'failed', 'blocked' );
+	const DEST_STATES = array( 'pending', 'success', 'failed', 'na', 'blocked' );
 
 	/**
 	 * Record a normalized submission and its destinations. Returns the row id or 0.
@@ -106,6 +106,8 @@ class FSC_Submission {
 			$state = 'failed';
 		} elseif ( in_array( 'pending', $relevant, true ) ) {
 			$state = 'pending';
+		} elseif ( in_array( 'blocked', $relevant, true ) ) {
+			$state = 'blocked'; // Email failed the check: nothing was sent.
 		} else {
 			$state = 'success';
 		}
@@ -163,6 +165,38 @@ class FSC_Submission {
 			self::recalculate( $sub_id );
 		}
 		return count( $ids );
+	}
+
+	/**
+	 * Email check: mark every pending destination as blocked, with the reason.
+	 */
+	public static function block( $sub_id, $reason ) {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . FSC_DB::t( 'dest_status' ) . " SET status = 'blocked', last_error = %s, next_attempt_at = NULL, updated_at = %s WHERE sub_id = %d AND status = 'pending'", $reason, FSC_Util::now(), $sub_id ) ); // phpcs:ignore WordPress.DB
+		$wpdb->update( FSC_DB::t( 'submissions' ), array( 'email_check' => 'blocked' ), array( 'id' => $sub_id ) );
+		foreach ( self::statuses( $sub_id ) as $st ) {
+			if ( 'blocked' === $st->status ) {
+				self::log( $sub_id, $st->destination, 0, 'blocked', 0, $reason );
+			}
+		}
+		return self::recalculate( $sub_id );
+	}
+
+	/**
+	 * Admin "send anyway" for a submission blocked by the email check.
+	 */
+	public static function send_anyway( $sub_id ) {
+		global $wpdb;
+		$row = self::get( $sub_id );
+		if ( ! $row || 'blocked' !== $row->state ) {
+			return false;
+		}
+		$wpdb->update( FSC_DB::t( 'submissions' ), array( 'email_check' => 'override' ), array( 'id' => $sub_id ) );
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . FSC_DB::t( 'dest_status' ) . " SET status = 'pending', attempts = 0, last_error = NULL, next_attempt_at = %s, updated_at = %s WHERE sub_id = %d AND status = 'blocked'", FSC_Util::now(), FSC_Util::now(), $sub_id ) ); // phpcs:ignore WordPress.DB
+		self::recalculate( $sub_id );
+		FSC_Scheduler::schedule( 'fsc_run_chain', array( (int) $sub_id ) );
+		FSC_Scheduler::kick();
+		return true;
 	}
 
 	/**

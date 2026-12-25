@@ -98,7 +98,7 @@ class FSC_Backfill {
 			array(
 				'status'   => 'running',
 				'params'   => $p,
-				'cutoff'   => FSC_Util::now(), // Entries after this are handled live, not here.
+				'cutoff'   => gmdate( 'Y-m-d H:i:s', time() + 1 ), // Entries after this are handled live. Overlap is safe: a submission can only be recorded once.
 				'total'    => (int) $prev['count'],
 				'queued'   => 0,
 				'skipped'  => 0,

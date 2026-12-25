@@ -35,6 +35,7 @@ class FSC_Purge {
 			'from'              => $date( 'from' ),
 			'to'                => $date( 'to' ),
 			'preinstall'        => ! empty( $req['preinstall'] ),
+			'blocked'           => ! empty( $req['blocked'] ),
 			'preinstall_before' => $date( 'preinstall_before' ),
 		);
 	}
@@ -50,8 +51,9 @@ class FSC_Purge {
 	 * @return array( sql, args )
 	 */
 	private static function scope( $p, $state, $cutoff = '' ) {
-		$sql  = ' FROM ' . FSC_DB::t( 'submissions' ) . ' WHERE state = %s';
-		$args = array( $state );
+		$states = (array) $state;
+		$sql    = ' FROM ' . FSC_DB::t( 'submissions' ) . ' WHERE state IN (' . implode( ',', array_fill( 0, count( $states ), '%s' ) ) . ')';
+		$args   = $states;
 		if ( '' !== $p['form'] ) {
 			list( $source, $form_id ) = explode( ':', $p['form'], 2 );
 			$sql   .= ' AND source = %s AND form_id = %s';
@@ -104,11 +106,17 @@ class FSC_Purge {
 		return '' === $p['form'] ? null : explode( ':', $p['form'], 2 )[1];
 	}
 
+	/** Success always; Blocked (fake email) only when the admin ticks it. */
+	private static function deletable_states( $p ) {
+		return ! empty( $p['blocked'] ) ? array( 'success', 'blocked' ) : array( 'success' );
+	}
+
 	public static function preview( $p ) {
 		$out = array(
 			'delete'     => self::count_state( $p, 'success' ),
 			'pending'    => self::count_state( $p, 'pending' ),
 			'failed'     => self::count_state( $p, 'failed' ),
+			'blocked'    => self::count_state( $p, 'blocked' ),
 			'preinstall' => 0,
 		);
 		$before = self::preinstall_before( $p );
@@ -138,7 +146,7 @@ class FSC_Purge {
 	public static function start( $p ) {
 		global $wpdb;
 		$preview = self::preview( $p );
-		$total   = $preview['delete'] + $preview['preinstall'];
+		$total   = $preview['delete'] + $preview['preinstall'] + ( ! empty( $p['blocked'] ) ? $preview['blocked'] : 0 );
 		$params  = $p;
 
 		$params['cutoff'] = FSC_Util::now(); // Never delete anything that arrives after the click.
@@ -214,7 +222,7 @@ class FSC_Purge {
 		$adapters = FSC_Plugin::instance()->adapters();
 
 		// Tracked Success submissions (re-queried on the server every batch).
-		list( $sql, $args ) = self::scope( $p, 'success', $p['cutoff'] );
+		list( $sql, $args ) = self::scope( $p, self::deletable_states( $p ), $p['cutoff'] );
 		$args[]             = self::BATCH;
 		$rows               = $wpdb->get_results( $wpdb->prepare( 'SELECT id, source, form_id, submission_id' . $sql . ' ORDER BY id ASC LIMIT %d', $args ) ); // phpcs:ignore WordPress.DB
 

@@ -106,6 +106,22 @@ class FSC_Chain {
 			$normalized = FSC_Plugin::instance()->add_meta_fields( $normalized );
 		}
 		$form_cfg   = FSC_Settings::form( $row->source, $row->form_id );
+
+		// Email check, once per submission, before anything is sent.
+		$ec = FSC_Settings::get()['email_check'];
+		if ( null !== $normalized && ! empty( $ec['enabled'] ) && ! in_array( (string) $row->email_check, array( 'pass', 'override' ), true ) ) {
+			list( $verdict, $reason ) = FSC_Email_Check::check( FSC_Email_Check::find_email( $normalized ) );
+			if ( FSC_Email_Check::FAIL === $verdict ) {
+				FSC_Submission::block( $sub_id, $reason );
+				return;
+			}
+			if ( FSC_Email_Check::TEMP === $verdict ) {
+				// DNS trouble is not a fake address: try again in 15 minutes, without using up attempts.
+				$wpdb->query( $wpdb->prepare( 'UPDATE ' . FSC_DB::t( 'dest_status' ) . " SET next_attempt_at = %s, last_error = %s WHERE sub_id = %d AND status = 'pending'", gmdate( 'Y-m-d H:i:s', time() + 15 * MINUTE_IN_SECONDS ), $reason, $sub_id ) ); // phpcs:ignore WordPress.DB
+				return;
+			}
+			$wpdb->update( FSC_DB::t( 'submissions' ), array( 'email_check' => 'pass' ), array( 'id' => $sub_id ) );
+		}
 		$max        = FSC_Settings::max_attempts();
 		$now        = time();
 
