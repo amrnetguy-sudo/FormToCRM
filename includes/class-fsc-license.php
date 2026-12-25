@@ -258,10 +258,14 @@ class FSC_License {
 	private static function refresh_updates() {
 		self::info( true );
 		$t = get_site_transient( 'update_plugins' );
-		if ( is_object( $t ) && isset( $t->response[ self::basename() ] ) ) {
-			unset( $t->response[ self::basename() ] );
-			set_site_transient( 'update_plugins', $t );
+		if ( is_object( $t ) ) {
+			set_site_transient( 'update_plugins', $t ); // Runs inject() with the fresh answer.
 		}
+	}
+
+	/** Whether the store's answer is a release newer than this one. */
+	private static function newer( $r ) {
+		return ! empty( $r['version'] ) && ! empty( $r['package'] ) && version_compare( (string) $r['version'], FSC_VERSION, '>' );
 	}
 
 	/** Adds an available update to WordPress's list. */
@@ -269,12 +273,25 @@ class FSC_License {
 		if ( ! is_object( $transient ) || '' === self::public_key() ) {
 			return $transient;
 		}
-		$r = self::info();
-		if ( empty( $r['version'] ) || empty( $r['package'] ) || ! version_compare( (string) $r['version'], FSC_VERSION, '>' ) ) {
-			return $transient;
+		foreach ( array( 'response', 'no_update' ) as $list ) {
+			if ( ! isset( $transient->$list ) || ! is_array( $transient->$list ) ) {
+				$transient->$list = array();
+			}
+			unset( $transient->{$list}[ self::basename() ] ); // Only the store decides about this plugin.
 		}
-		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
-			$transient->response = array();
+		$r = self::info();
+		if ( ! self::newer( $r ) ) {
+			// Up to date. WordPress shows "Enable auto-updates" only for plugins it finds in one of its two lists.
+			$transient->no_update[ self::basename() ] = (object) array(
+				'id'           => self::folder(),
+				'slug'         => self::folder(),
+				'plugin'       => self::basename(),
+				'new_version'  => FSC_VERSION,
+				'package'      => '',
+				'url'          => self::store_url(),
+				'requires_php' => '',
+			);
+			return $transient;
 		}
 		$transient->response[ self::basename() ] = (object) array(
 			'id'           => self::folder(),
@@ -310,15 +327,27 @@ class FSC_License {
 		);
 	}
 
-	/** Downloads our package and checks its signature before WordPress unpacks anything. */
+	/**
+	 * Downloads our package and checks its signature before WordPress unpacks anything.
+	 *
+	 * The store's download links work for one hour, but WordPress may install an update many hours after it found it
+	 * (automatic updates do), so the store is asked for a new link first.
+	 */
 	public static function download( $reply, $package, $upgrader = null, $hook_extra = array() ) {
 		if ( false !== $reply ) {
 			return $reply;
 		}
-		$r = self::info();
-		if ( empty( $r['package'] ) || $r['package'] !== $package ) {
-			return $reply; // Not ours.
+		if ( ! is_array( $hook_extra ) || ! isset( $hook_extra['plugin'] ) || self::basename() !== $hook_extra['plugin'] ) {
+			$r = self::info();
+			if ( empty( $r['package'] ) || $r['package'] !== $package ) {
+				return $reply; // Not ours.
+			}
 		}
+		$r = self::info( true );
+		if ( ! self::newer( $r ) ) {
+			return new WP_Error( 'fsc_unavailable', __( 'The store did not offer this Form Sync update. Please try again in an hour.', 'form-sync-core' ) );
+		}
+		$package = (string) $r['package'];
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$file = download_url( $package, 120 );
 		if ( is_wp_error( $file ) ) {
