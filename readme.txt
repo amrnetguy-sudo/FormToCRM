@@ -4,7 +4,7 @@ Tags: formidable, google sheets, mailchimp, hubspot, sync
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,7 +44,7 @@ This plugin sends form data only to the services you turn on and connect to a fo
 
 * Google Sheets API and Google OAuth (sheets.googleapis.com, oauth2.googleapis.com): appends a row with the mapped fields to your sheet. Google Terms: https://policies.google.com/terms Privacy: https://policies.google.com/privacy
 * Mailchimp Marketing API (<dc>.api.mailchimp.com): adds or updates the contact in your audience. Terms: https://mailchimp.com/legal/terms/ Privacy: https://www.intuit.com/privacy/statement/
-* HubSpot CRM API (api.hubapi.com): creates or updates the contact. Terms: https://legal.hubspot.com/terms-of-service Privacy: https://legal.hubspot.com/privacy-policy
+* HubSpot CRM and Communication Preferences APIs (api.hubapi.com): creates or updates the contact and, if you pick a newsletter for the form, subscribes them to it. Terms: https://legal.hubspot.com/terms-of-service Privacy: https://legal.hubspot.com/privacy-policy
 
 Nothing is sent anywhere until you add credentials and connect a form.
 
@@ -63,6 +63,9 @@ An encrypted copy of each tracked submission's mapped fields is kept so retries 
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.3.0 =
+* HubSpot: pick a newsletter (subscription type) per form, so each website can have its own. Optional "only subscribe when this field is filled in" for contact forms with a sign-up checkbox. People who unsubscribed (from that newsletter or from all email) are never re-subscribed.
 
 = 0.2.0 =
 * New: Form Sync > Send older entries. Sends entries saved before Form Sync was set up for a form, in the background, with the usual retries. Never sends an entry twice.

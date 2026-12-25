@@ -338,7 +338,7 @@ class FSC_Admin {
 						<?php endif; ?>
 					</div>
 					<div class="fsc-chain-body">
-						<?php foreach ( $d->form_settings_fields() as $f ) : ?>
+						<?php foreach ( $d->form_settings_fields( $keys ) as $f ) : ?>
 							<?php $val = isset( $dcfg[ $f['key'] ] ) ? $dcfg[ $f['key'] ] : ( isset( $f['default'] ) ? $f['default'] : '' ); ?>
 							<p>
 								<label><?php echo esc_html( $f['label'] ); ?><br>
@@ -437,7 +437,7 @@ class FSC_Admin {
 		$dest    = array();
 		foreach ( $all as $slug => $d ) {
 			$dcfg = array();
-			foreach ( $d->form_settings_fields() as $f ) {
+			foreach ( $d->form_settings_fields( $keys ) as $f ) {
 				$v = isset( $dest_in[ $slug ][ $f['key'] ] ) ? sanitize_text_field( (string) $dest_in[ $slug ][ $f['key'] ] ) : '';
 				if ( 'select' === $f['type'] && ! isset( $f['options'][ $v ] ) ) {
 					$v = isset( $f['default'] ) ? $f['default'] : '';

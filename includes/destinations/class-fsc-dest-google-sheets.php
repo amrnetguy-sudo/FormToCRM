@@ -49,7 +49,7 @@ class FSC_Dest_Google_Sheets extends FSC_Destination {
 		return is_array( $sa ) && ! empty( $sa['client_email'] ) ? $sa['client_email'] : '';
 	}
 
-	public function form_settings_fields() {
+	public function form_settings_fields( $field_keys = array() ) {
 		return array(
 			array(
 				'key'   => 'spreadsheet_id',
