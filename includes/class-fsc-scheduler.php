@@ -82,7 +82,7 @@ class FSC_Scheduler {
 	}
 
 	public static function unschedule_all() {
-		foreach ( array( 'fsc_run_chain', 'fsc_purge_batch', 'fsc_sweep' ) as $hook ) {
+		foreach ( array( 'fsc_run_chain', 'fsc_purge_batch', 'fsc_sweep', 'fsc_backfill_batch' ) as $hook ) {
 			if ( function_exists( 'as_unschedule_all_actions' ) ) {
 				as_unschedule_all_actions( $hook, array(), self::GROUP );
 			}

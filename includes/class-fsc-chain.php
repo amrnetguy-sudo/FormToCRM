@@ -102,6 +102,9 @@ class FSC_Chain {
 		global $wpdb;
 		$sub_id     = (int) $row->id;
 		$normalized = FSC_Submission::normalized( $row );
+		if ( null !== $normalized ) {
+			$normalized = FSC_Plugin::instance()->add_meta_fields( $normalized );
+		}
 		$form_cfg   = FSC_Settings::form( $row->source, $row->form_id );
 		$max        = FSC_Settings::max_attempts();
 		$now        = time();

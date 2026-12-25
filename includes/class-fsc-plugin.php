@@ -37,6 +37,7 @@ class FSC_Plugin {
 		FSC_DB::maybe_upgrade();
 		FSC_Chain::init();
 		FSC_Purge::init();
+		FSC_Backfill::init();
 
 		$candidates = apply_filters( 'fsc_adapters', array( new FSC_Adapter_Formidable() ) );
 		foreach ( $candidates as $adapter ) {
@@ -78,6 +79,33 @@ class FSC_Plugin {
 	public static function destination( $slug ) {
 		$all = self::destinations();
 		return isset( $all[ $slug ] ) ? $all[ $slug ] : null;
+	}
+
+	/**
+	 * Extra fields Form Sync adds to every submission, so destinations can record where it came from.
+	 * They are added when sending, so they also reach older and already-queued submissions.
+	 *
+	 * @return array key => label
+	 */
+	public static function meta_field_keys() {
+		return array(
+			'_form_name' => __( 'Form name', 'form-sync-core' ),
+			'_form_type' => __( 'Form type (set on this screen)', 'form-sync-core' ),
+			'_site_name' => __( 'Website name', 'form-sync-core' ),
+			'_site_url'  => __( 'Website address', 'form-sync-core' ),
+		);
+	}
+
+	public function add_meta_fields( $normalized ) {
+		$adapter = $this->adapter( $normalized['source'] );
+		$forms   = $adapter ? $adapter->forms() : array();
+		$cfg     = FSC_Settings::form( $normalized['source'], $normalized['form_id'] );
+
+		$normalized['fields']['_form_name'] = isset( $forms[ $normalized['form_id'] ] ) ? (string) $forms[ $normalized['form_id'] ] : '';
+		$normalized['fields']['_form_type'] = isset( $cfg['form_type'] ) ? (string) $cfg['form_type'] : '';
+		$normalized['fields']['_site_name'] = html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' );
+		$normalized['fields']['_site_url']  = home_url( '/' );
+		return $normalized;
 	}
 
 	/**

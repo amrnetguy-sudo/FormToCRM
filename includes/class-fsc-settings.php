@@ -117,8 +117,9 @@ class FSC_Settings {
 		return wp_parse_args(
 			$cfg,
 			array(
-				'chain' => array(),
-				'dest'  => array(),
+				'chain'     => array(),
+				'dest'      => array(),
+				'form_type' => '',
 			)
 		);
 	}

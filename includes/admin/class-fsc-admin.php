@@ -15,7 +15,7 @@ class FSC_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
-		foreach ( array( 'save_settings', 'test', 'save_form', 'retry', 'purge', 'run_now' ) as $a ) {
+		foreach ( array( 'save_settings', 'test', 'save_form', 'retry', 'purge', 'run_now', 'backfill', 'backfill_cancel' ) as $a ) {
 			add_action( 'admin_post_fsc_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 		add_action( 'admin_notices', array( __CLASS__, 'dependency_notice' ) );
@@ -26,6 +26,7 @@ class FSC_Admin {
 		add_submenu_page( 'fsc-status', __( 'Status', 'form-sync-core' ), __( 'Status', 'form-sync-core' ), self::CAP, 'fsc-status', array( __CLASS__, 'page_status' ) );
 		add_submenu_page( 'fsc-status', __( 'Forms', 'form-sync-core' ), __( 'Forms', 'form-sync-core' ), self::CAP, 'fsc-forms', array( __CLASS__, 'page_forms' ) );
 		add_submenu_page( 'fsc-status', __( 'Settings', 'form-sync-core' ), __( 'Settings', 'form-sync-core' ), self::CAP, 'fsc-settings', array( __CLASS__, 'page_settings' ) );
+		add_submenu_page( 'fsc-status', __( 'Send older entries', 'form-sync-core' ), __( 'Send older entries', 'form-sync-core' ), self::CAP, 'fsc-backfill', array( __CLASS__, 'page_backfill' ) );
 		add_submenu_page( 'fsc-status', __( 'Purge', 'form-sync-core' ), __( 'Purge', 'form-sync-core' ), self::CAP, 'fsc-purge', array( __CLASS__, 'page_purge' ) );
 	}
 
@@ -283,7 +284,7 @@ class FSC_Admin {
 		list( $source, $form_id ) = explode( ':', $sel, 2 );
 		$adapter                  = FSC_Plugin::instance()->adapter( $source );
 		$cfg                      = FSC_Settings::form( $source, $form_id );
-		$keys                     = $adapter->field_keys( $form_id );
+		$keys                     = $adapter->field_keys( $form_id ) + FSC_Plugin::meta_field_keys();
 		$s                        = FSC_Settings::get();
 		$all                      = FSC_Plugin::destinations();
 		$load                     = isset( $_GET['load'] ) ? sanitize_key( wp_unslash( $_GET['load'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -297,6 +298,10 @@ class FSC_Admin {
 			<input type="hidden" name="action" value="fsc_save_form">
 			<input type="hidden" name="form" value="<?php echo esc_attr( $sel ); ?>">
 			<?php wp_nonce_field( 'fsc_save_form' ); ?>
+			<p><label><strong><?php esc_html_e( 'Form type', 'form-sync-core' ); ?></strong><br>
+				<input type="text" class="regular-text" name="form_type" list="fsc-form-types" value="<?php echo esc_attr( isset( $cfg['form_type'] ) ? $cfg['form_type'] : '' ); ?>" placeholder="<?php esc_attr_e( 'e.g. Contact form', 'form-sync-core' ); ?>"></label>
+				<datalist id="fsc-form-types"><option value="Contact form"></option><option value="Newsletter signup"></option><option value="Quote request"></option><option value="Event registration"></option></datalist>
+				<br><span class="description"><?php esc_html_e( 'A label you choose. Map "Form type", "Form name" and "Website" below to record where each submission came from.', 'form-sync-core' ); ?></span></p>
 			<p class="description"><?php esc_html_e( 'Tick the destinations for this form and use the arrows to set the order they run in. Each one runs on its own: if one fails, the others still run.', 'form-sync-core' ); ?></p>
 			<div id="fsc-chain">
 			<?php
@@ -361,7 +366,7 @@ class FSC_Admin {
 							} elseif ( 'mailchimp' === $slug ) {
 								esc_html_e( 'Map the email field to email_address (required). Other fields go to merge tags such as FNAME or LNAME.', 'form-sync-core' );
 							} else {
-								esc_html_e( 'Map fields to HubSpot contact property internal names. Map the email field to "email" so duplicates are updated instead of failing.', 'form-sync-core' );
+								esc_html_e( 'Map fields to HubSpot contact property internal names. Map the email field to "email" so duplicates are updated instead of failing. For Form name, Form type and Website, first create matching contact properties in HubSpot (Settings > Properties), then type their internal names here.', 'form-sync-core' );
 							}
 							?>
 							<?php if ( $global && FSC_Settings::has_credential( $slug ) ) : ?>
@@ -428,7 +433,7 @@ class FSC_Admin {
 
 		$dest_in = isset( $_POST['dest'] ) ? (array) wp_unslash( $_POST['dest'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$map_in  = isset( $_POST['map'] ) ? (array) wp_unslash( $_POST['map'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$keys    = FSC_Plugin::instance()->adapter( $source )->field_keys( $form_id );
+		$keys    = FSC_Plugin::instance()->adapter( $source )->field_keys( $form_id ) + FSC_Plugin::meta_field_keys();
 		$dest    = array();
 		foreach ( $all as $slug => $d ) {
 			$dcfg = array();
@@ -456,8 +461,9 @@ class FSC_Admin {
 			$source,
 			$form_id,
 			array(
-				'chain' => $chain,
-				'dest'  => $dest,
+				'chain'     => $chain,
+				'dest'      => $dest,
+				'form_type' => isset( $_POST['form_type'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['form_type'] ) ), 0, 80 ) : '',
 			)
 		);
 
@@ -684,6 +690,132 @@ class FSC_Admin {
 			self::flash( 'error', __( 'Only Failed submissions can be retried.', 'form-sync-core' ) );
 		}
 		self::back( 'fsc-status', array( 'state' => 'failed' ) );
+	}
+
+	/* ---------------- Send older entries ---------------- */
+
+	public static function page_backfill() {
+		$forms = self::all_forms();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview.
+		$p       = FSC_Backfill::params_from_request( $_GET );
+		$preview = isset( $_GET['preview'] ) ? FSC_Backfill::preview( $p ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$job     = FSC_Backfill::job();
+
+		self::header( __( 'Form Sync: Send older entries', 'form-sync-core' ) );
+
+		if ( $job ) {
+			$label = isset( $forms[ $job['params']['form'] ] ) ? $forms[ $job['params']['form'] ] : $job['params']['form'];
+			echo '<div class="fsc-card fsc-job">';
+			if ( 'running' === $job['status'] ) {
+				$done = (int) $job['queued'] + (int) $job['skipped'];
+				$pct  = $job['total'] ? min( 100, round( 100 * $done / $job['total'] ) ) : 0;
+				/* translators: %s form name */
+				echo '<h2>' . esc_html( sprintf( __( 'Sending older entries from "%s"…', 'form-sync-core' ), $label ) ) . '</h2>';
+				echo '<div class="fsc-progress"><span style="width:' . esc_attr( $pct ) . '%"></span></div>';
+				/* translators: 1 queued 2 total */
+				echo '<p>' . esc_html( sprintf( __( '%1$d of %2$d queued. They are sent about one every 2 seconds. This page refreshes every 10 seconds.', 'form-sync-core' ), $done, $job['total'] ) ) . '</p>';
+				echo '<meta http-equiv="refresh" content="10">';
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="fsc_backfill_cancel">';
+				wp_nonce_field( 'fsc_backfill_cancel' );
+				echo '<button class="button">' . esc_html__( 'Stop', 'form-sync-core' ) . '</button> <span class="description">' . esc_html__( 'Entries already queued will still be sent.', 'form-sync-core' ) . '</span></form>';
+			} else {
+				$titles = array(
+					'done'      => __( 'Older entries queued', 'form-sync-core' ),
+					'cancelled' => __( 'Stopped', 'form-sync-core' ),
+					'failed'    => __( 'Could not finish', 'form-sync-core' ),
+				);
+				echo '<h2>' . esc_html( ( isset( $titles[ $job['status'] ] ) ? $titles[ $job['status'] ] : $job['status'] ) . ': ' . $label ) . '</h2>';
+				/* translators: 1 queued 2 skipped */
+				echo '<p>' . esc_html( sprintf( __( '%1$d entries were queued to send. %2$d were skipped (draft or could not be read).', 'form-sync-core' ), $job['queued'], $job['skipped'] ) ) . ' ';
+				echo '<a href="' . esc_url( add_query_arg( array( 'page' => 'fsc-status', 'form' => $job['params']['form'] ), admin_url( 'admin.php' ) ) ) . '">' . esc_html__( 'See results on the Status screen', 'form-sync-core' ) . '</a></p>';
+				if ( $job['error'] ) {
+					echo '<p class="fsc-error">' . esc_html( $job['error'] ) . '</p>';
+				}
+			}
+			echo '</div>';
+		}
+		?>
+		<p><?php esc_html_e( 'Send entries that were saved before Form Sync was set up for a form. Each one goes to the form\'s current destinations, in order, with the usual retries. Entries already handled by Form Sync are never sent twice.', 'form-sync-core' ); ?></p>
+		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="fsc-card">
+			<input type="hidden" name="page" value="fsc-backfill">
+			<input type="hidden" name="preview" value="1">
+			<p><label><?php esc_html_e( 'Form', 'form-sync-core' ); ?><br>
+				<select name="form">
+					<option value=""><?php esc_html_e( 'Choose a form', 'form-sync-core' ); ?></option>
+					<?php foreach ( $forms as $k => $n ) : ?>
+						<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $p['form'], $k ); ?>><?php echo esc_html( $n ); ?></option>
+					<?php endforeach; ?>
+				</select></label></p>
+			<p><label><?php esc_html_e( 'Submitted from', 'form-sync-core' ); ?> <input type="date" name="from" value="<?php echo esc_attr( $p['from'] ); ?>"></label>
+				<label><?php esc_html_e( 'to', 'form-sync-core' ); ?> <input type="date" name="to" value="<?php echo esc_attr( $p['to'] ); ?>"></label>
+				<span class="description"><?php esc_html_e( '(optional, leave empty for all)', 'form-sync-core' ); ?></span></p>
+			<p><button class="button"><?php esc_html_e( 'Count older entries', 'form-sync-core' ); ?></button></p>
+		</form>
+		<?php
+		if ( is_wp_error( $preview ) ) {
+			echo '<p class="fsc-error">' . esc_html( $preview->get_error_message() ) . '</p>';
+		} elseif ( $preview ) {
+			$labels = array();
+			foreach ( $preview['chain'] as $slug ) {
+				$labels[] = FSC_Plugin::destination( $slug )->label();
+			}
+			?>
+			<div class="fsc-card">
+				<h2>
+					<?php
+					/* translators: %d count */
+					echo esc_html( sprintf( _n( '%d older entry found', '%d older entries found', $preview['count'], 'form-sync-core' ), $preview['count'] ) );
+					?>
+				</h2>
+				<p><?php echo esc_html__( 'They will be sent to:', 'form-sync-core' ) . ' <strong>' . esc_html( implode( ' → ', $labels ) ) . '</strong>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></p>
+				<ul class="fsc-notes">
+					<?php if ( in_array( 'google_sheets', $preview['chain'], true ) ) : ?>
+						<li><?php esc_html_e( 'Google Sheets: rows are added at the bottom. If some of these are already in the sheet (for example you copied them by hand), they will appear twice.', 'form-sync-core' ); ?></li>
+					<?php endif; ?>
+					<?php if ( in_array( 'mailchimp', $preview['chain'], true ) ) : ?>
+						<li><?php esc_html_e( 'Mailchimp: new contacts get this form\'s status setting (Pending = they get a confirmation email). Existing contacts keep their status. Only send people who agreed to hear from you.', 'form-sync-core' ); ?></li>
+					<?php endif; ?>
+					<?php if ( in_array( 'hubspot', $preview['chain'], true ) ) : ?>
+						<li><?php esc_html_e( 'HubSpot: contacts that already exist (same email) are updated, not duplicated.', 'form-sync-core' ); ?></li>
+					<?php endif; ?>
+				</ul>
+				<?php if ( $preview['count'] > 0 && ! FSC_Backfill::is_running() ) : ?>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="fsc_backfill">
+						<?php wp_nonce_field( 'fsc_backfill' ); ?>
+						<?php foreach ( array( 'form', 'from', 'to' ) as $k ) : ?>
+							<input type="hidden" name="<?php echo esc_attr( $k ); ?>" value="<?php echo esc_attr( $p[ $k ] ); ?>">
+						<?php endforeach; ?>
+						<p><label><input type="checkbox" name="confirm" value="1" id="fsc-confirm"> <?php esc_html_e( 'Send these older entries to the destinations above.', 'form-sync-core' ); ?></label></p>
+						<p><button class="button button-primary" id="fsc-delete" disabled><?php esc_html_e( 'Send older entries', 'form-sync-core' ); ?></button></p>
+					</form>
+				<?php endif; ?>
+			</div>
+			<?php
+		}
+		echo '</div>';
+	}
+
+	public static function handle_backfill() {
+		self::guard( 'fsc_backfill' );
+		$p = FSC_Backfill::params_from_request( $_POST );
+		if ( empty( $_POST['confirm'] ) ) {
+			self::flash( 'error', __( 'Please tick the confirmation box first.', 'form-sync-core' ) );
+			self::back( 'fsc-backfill', array( 'form' => $p['form'], 'from' => $p['from'], 'to' => $p['to'], 'preview' => 1 ) );
+		}
+		$r = FSC_Backfill::start( $p );
+		if ( is_wp_error( $r ) ) {
+			self::flash( 'error', $r->get_error_message() );
+		} else {
+			self::flash( 'success', __( 'Started. Older entries are being queued in the background.', 'form-sync-core' ) );
+		}
+		self::back( 'fsc-backfill' );
+	}
+
+	public static function handle_backfill_cancel() {
+		self::guard( 'fsc_backfill_cancel' );
+		FSC_Backfill::cancel();
+		self::back( 'fsc-backfill' );
 	}
 
 	/* ---------------- Purge ---------------- */
