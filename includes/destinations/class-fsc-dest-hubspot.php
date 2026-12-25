@@ -11,6 +11,9 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 
 	const API = 'https://api.hubapi.com/crm/v3/';
 
+	/** Communication preferences (subscription types) API, date-versioned. */
+	const PREFS = 'https://api.hubapi.com/communication-preferences/2026-09/';
+
 	public function slug() {
 		return 'hubspot';
 	}
@@ -20,7 +23,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	}
 
 	public function credential_help() {
-		return __( 'Private App access token (Settings > Integrations > Private Apps, or Development > Legacy apps). Scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.schemas.contacts.read.', 'form-sync-core' );
+		return __( 'Private App access token (Settings > Integrations > Private Apps, or Development > Legacy apps). Scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.schemas.contacts.read. For newsletters also add communication_preferences.read_write (or subscriptions-definition-read, subscriptions-status-read and subscriptions-status-write).', 'form-sync-core' );
 	}
 
 	private function headers() {
@@ -34,6 +37,189 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 		$data = $this->json_body( $resp );
 		$msg  = isset( $data['message'] ) ? $data['message'] : 'HTTP ' . $this->code( $resp );
 		return 'HubSpot: ' . $msg;
+	}
+
+	/**
+	 * Active email subscription types (newsletters) in HubSpot: id => name. Cached 10 minutes.
+	 *
+	 * @return array|WP_Error
+	 */
+	public function subscription_types( $fresh = false ) {
+		if ( '' === $this->credential() ) {
+			return new WP_Error( 'fsc_hs', 'HubSpot access token is missing.' );
+		}
+		$cached = $fresh ? false : get_transient( 'fsc_hs_subs' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$resp = $this->request( 'GET', self::PREFS . 'definitions', array( 'headers' => $this->headers() ) );
+		if ( 200 !== $this->code( $resp ) ) {
+			return new WP_Error( 'fsc_hs', $this->error_text( $resp ) );
+		}
+		$data = $this->json_body( $resp );
+		$out  = array();
+		foreach ( (array) ( isset( $data['results'] ) ? $data['results'] : array() ) as $def ) {
+			if ( isset( $def['id'], $def['name'] ) && ( ! isset( $def['isActive'] ) || $def['isActive'] ) && ( ! isset( $def['communicationMethod'] ) || 'EMAIL' === strtoupper( $def['communicationMethod'] ) ) ) {
+				$out[ (string) $def['id'] ] = (string) $def['name'];
+			}
+		}
+		set_transient( 'fsc_hs_subs', $out, 10 * MINUTE_IN_SECONDS );
+		return $out;
+	}
+
+	public function form_settings_fields( $field_keys = array() ) {
+		$subs   = $this->subscription_types();
+		$fields = array();
+		if ( is_wp_error( $subs ) ) {
+			$fields[] = array(
+				'key'   => 'subscription_id',
+				'label' => __( 'Newsletter (HubSpot subscription type ID)', 'form-sync-core' ),
+				'type'  => 'text',
+				'help'  => __( 'Could not load newsletters from HubSpot', 'form-sync-core' ) . ' (' . FSC_Util::redact( $subs->get_error_message() ) . '). ' . __( 'Leave empty for none, or type the subscription type ID.', 'form-sync-core' ),
+			);
+		} else {
+			$fields[] = array(
+				'key'     => 'subscription_id',
+				'label'   => __( 'Newsletter', 'form-sync-core' ),
+				'type'    => 'select',
+				'options' => array( '' => __( 'None (do not subscribe)', 'form-sync-core' ) ) + $subs,
+				'default' => '',
+				'help'    => __( 'People who send this form are subscribed to this HubSpot newsletter (subscription type). Make one per website in HubSpot: Settings > Marketing > Email > Subscriptions. Anyone who unsubscribed is never re-subscribed.', 'form-sync-core' ),
+			);
+		}
+		$fields[] = array(
+			'key'     => 'subscribe_if',
+			'label'   => __( 'Only subscribe when this field is filled in', 'form-sync-core' ),
+			'type'    => 'select',
+			'options' => array( '' => __( 'Always (newsletter signup form)', 'form-sync-core' ) ) + array_diff_key( $field_keys, FSC_Plugin::meta_field_keys() ),
+			'default' => '',
+			'help'    => __( 'For a contact form with an "also sign me up" checkbox, pick that checkbox here.', 'form-sync-core' ),
+		);
+		$fields[] = array(
+			'key'     => 'legal_basis',
+			'label'   => __( 'Legal basis (for HubSpot GDPR settings)', 'form-sync-core' ),
+			'type'    => 'select',
+			'options' => array(
+				'CONSENT_WITH_NOTICE'         => __( 'Consent given on the form (recommended)', 'form-sync-core' ),
+				'LEGITIMATE_INTEREST_CLIENT'  => __( 'Legitimate interest: existing client', 'form-sync-core' ),
+				'LEGITIMATE_INTEREST_PQL'     => __( 'Legitimate interest: prospect', 'form-sync-core' ),
+				'NON_GDPR'                    => __( 'Not covered by GDPR', 'form-sync-core' ),
+			),
+			'default' => 'CONSENT_WITH_NOTICE',
+		);
+		return $fields;
+	}
+
+	/**
+	 * True if HubSpot says this email is unsubscribed from all email.
+	 *
+	 * @return bool|FSC_Result
+	 */
+	private function unsubscribed_from_all( $email ) {
+		$resp = $this->request( 'GET', self::PREFS . 'statuses/' . rawurlencode( $email ) . '/unsubscribe-all?channel=EMAIL', array( 'headers' => $this->headers() ) );
+		$code = $this->code( $resp );
+		if ( 404 === $code ) {
+			return false;
+		}
+		if ( 200 !== $code ) {
+			return FSC_Result::from_http( $resp, 'HubSpot newsletter check: ' . $this->error_text( $resp ) );
+		}
+		$found = false;
+		$walk  = static function ( $node ) use ( &$walk, &$found ) {
+			if ( ! is_array( $node ) ) {
+				return;
+			}
+			if ( isset( $node['wideStatusType'], $node['status'] ) && 'UNSUBSCRIBED' === strtoupper( (string) $node['status'] ) ) {
+				$found = true;
+			}
+			foreach ( $node as $child ) {
+				$walk( $child );
+			}
+		};
+		$walk( $this->json_body( $resp ) );
+		return $found;
+	}
+
+	/**
+	 * Subscribe the contact to the form's newsletter, unless they unsubscribed before.
+	 *
+	 * @return FSC_Result
+	 */
+	private function subscribe( $email, $submission, $cfg ) {
+		$sub_id = preg_replace( '/[^0-9]/', '', (string) $cfg['subscription_id'] );
+
+		// Never re-subscribe someone who opted out, of this newsletter or of all email.
+		$resp = $this->request( 'GET', self::PREFS . 'statuses/' . rawurlencode( $email ) . '?channel=EMAIL', array( 'headers' => $this->headers() ) );
+		$code = $this->code( $resp );
+		if ( 200 === $code ) {
+			foreach ( (array) ( $this->json_body( $resp )['results'] ?? array() ) as $st ) {
+				if ( isset( $st['subscriptionId'], $st['status'] ) && (string) $st['subscriptionId'] === $sub_id ) {
+					if ( 'UNSUBSCRIBED' === strtoupper( $st['status'] ) ) {
+						return FSC_Result::fail( 'HubSpot: contact saved, but they unsubscribed from this newsletter before, so they were not re-subscribed.', 200, false );
+					}
+					if ( 'SUBSCRIBED' === strtoupper( $st['status'] ) ) {
+						return FSC_Result::ok( 'Contact saved; already subscribed to the newsletter.', 200 );
+					}
+				}
+			}
+		} elseif ( 404 !== $code ) {
+			return FSC_Result::from_http( $resp, 'HubSpot newsletter check: ' . $this->error_text( $resp ) );
+		}
+		$all = $this->unsubscribed_from_all( $email );
+		if ( $all instanceof FSC_Result ) {
+			return $all;
+		}
+		if ( $all ) {
+			return FSC_Result::fail( 'HubSpot: contact saved, but they unsubscribed from all email before, so they were not subscribed.', 200, false );
+		}
+
+		$fields = isset( $submission['fields'] ) ? $submission['fields'] : array();
+		$where  = trim( ( isset( $fields['_form_name'] ) ? $fields['_form_name'] : 'form' ) . ' on ' . ( isset( $fields['_site_url'] ) ? $fields['_site_url'] : home_url( '/' ) ) );
+		$basis  = isset( $cfg['legal_basis'] ) && '' !== $cfg['legal_basis'] ? $cfg['legal_basis'] : 'CONSENT_WITH_NOTICE';
+		$resp   = $this->request(
+			'POST',
+			self::PREFS . 'statuses/' . rawurlencode( $email ),
+			array(
+				'headers' => $this->headers(),
+				'body'    => wp_json_encode(
+					array(
+						'channel'               => 'EMAIL',
+						'statusState'           => 'SUBSCRIBED',
+						'subscriptionId'        => (int) $sub_id,
+						'legalBasis'            => $basis,
+						'legalBasisExplanation' => 'Signed up with ' . $where . ' (Form Sync Core).',
+					)
+				),
+			)
+		);
+		$code = $this->code( $resp );
+		if ( $code >= 200 && $code < 300 ) {
+			return FSC_Result::ok( 'Contact saved and subscribed to the newsletter.', $code );
+		}
+		return FSC_Result::from_http( $resp, 'HubSpot newsletter: ' . $this->error_text( $resp ) );
+	}
+
+	/** Should this submission be subscribed, given the form's newsletter settings? */
+	private function wants_subscription( $submission, $cfg ) {
+		if ( empty( $cfg['subscription_id'] ) || '' === preg_replace( '/[^0-9]/', '', (string) $cfg['subscription_id'] ) ) {
+			return false;
+		}
+		if ( ! empty( $cfg['subscribe_if'] ) ) {
+			$v = isset( $submission['fields'][ $cfg['subscribe_if'] ] ) ? trim( (string) $submission['fields'][ $cfg['subscribe_if'] ] ) : '';
+			return '' !== $v && ! in_array( strtolower( $v ), array( '0', 'no', 'false' ), true );
+		}
+		return true;
+	}
+
+	/** After the contact is saved: subscribe if this form has a newsletter. */
+	private function after_contact( FSC_Result $saved, $props, $submission, $cfg ) {
+		if ( ! $saved->ok || ! $this->wants_subscription( $submission, $cfg ) ) {
+			return $saved;
+		}
+		if ( empty( $props['email'] ) ) {
+			return FSC_Result::fail( 'HubSpot newsletter needs a field mapped to "email".', 0, false );
+		}
+		return $this->subscribe( $props['email'], $submission, $cfg );
 	}
 
 	public function available_fields( $cfg ) {
@@ -77,7 +263,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 		);
 		$code = $this->code( $resp );
 		if ( 201 === $code || 200 === $code ) {
-			return FSC_Result::ok( 'Contact created.', $code );
+			return $this->after_contact( FSC_Result::ok( 'Contact created.', $code ), $props, $submission, $cfg );
 		}
 		if ( 409 !== $code ) {
 			return FSC_Result::from_http( $resp, $this->error_text( $resp ) );
@@ -131,7 +317,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 		);
 		$ucode = $this->code( $upd );
 		if ( 200 === $ucode ) {
-			return FSC_Result::ok( 'Existing contact updated.', $ucode );
+			return $this->after_contact( FSC_Result::ok( 'Existing contact updated.', $ucode ), $props, $submission, $cfg );
 		}
 		return FSC_Result::from_http( $upd, $this->error_text( $upd ) );
 	}

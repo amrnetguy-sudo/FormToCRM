@@ -55,7 +55,7 @@ class FSC_Dest_Mailchimp extends FSC_Destination {
 		);
 	}
 
-	public function form_settings_fields() {
+	public function form_settings_fields( $field_keys = array() ) {
 		return array(
 			array(
 				'key'   => 'list_id',

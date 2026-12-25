@@ -36,9 +36,10 @@ abstract class FSC_Destination {
 	/**
 	 * Per-form settings fields (besides the mapping) for the admin screen.
 	 *
+	 * @param array $field_keys The form's field keys (key => label), for settings that pick a field.
 	 * @return array[] Each: key, label, type (text|select), options, default, help.
 	 */
-	public function form_settings_fields() {
+	public function form_settings_fields( $field_keys = array() ) {
 		return array();
 	}
 

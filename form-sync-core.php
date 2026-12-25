@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Form Sync Core
  * Description:       Sends Formidable Forms submissions to Google Sheets, Mailchimp and HubSpot in the order you choose, with retries, status tracking and a safe manual purge.
- * Version:           0.2.0
+ * Version:           0.3.0
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Amr
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FSC_VERSION', '0.2.0' );
+define( 'FSC_VERSION', '0.3.0' );
 define( 'FSC_FILE', __FILE__ );
 define( 'FSC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FSC_URL', plugin_dir_url( __FILE__ ) );

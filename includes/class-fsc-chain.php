@@ -135,7 +135,8 @@ class FSC_Chain {
 				}
 			}
 
-			$message = FSC_Util::redact( $result->message, $normalized ? $normalized['fields'] : array() );
+			// Only mask what the visitor typed, not Form Sync's own fields (form name, website).
+			$message = FSC_Util::redact( $result->message, $normalized ? array_diff_key( $normalized['fields'], FSC_Plugin::meta_field_keys() ) : array() );
 
 			if ( $result->ok ) {
 				$status = 'success';
