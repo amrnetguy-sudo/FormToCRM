@@ -4,7 +4,7 @@ Tags: formidable, google sheets, mailchimp, hubspot, zapier
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,10 @@ An encrypted copy of each tracked submission's mapped fields is kept so retries 
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.5.1 =
+* Updates from the store: the "Enable auto-updates" switch is always shown, and an update gets a fresh download link just before it installs (links last one hour).
+* First release published on the store.
 
 = 0.5.0 =
 * Free and Pro. Free: Google Sheets. Form Sync Pro (licence key): Mailchimp, HubSpot and the new Zapier / webhook destination. Sites that already use Mailchimp or HubSpot keep every setting; they pause until the key is entered, and nothing is lost (new submissions wait as "needs Pro" for Retry).

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Form Sync Core
  * Description:       Sends Formidable Forms submissions to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
- * Version:           0.5.0
+ * Version:           0.5.1
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Update URI:        https://tech.amrnetguy.com/form-sync-core
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FSC_VERSION', '0.5.0' );
+define( 'FSC_VERSION', '0.5.1' );
 define( 'FSC_FILE', __FILE__ );
 define( 'FSC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FSC_URL', plugin_dir_url( __FILE__ ) );
