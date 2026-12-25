@@ -1,0 +1,33 @@
+<?php
+/**
+ * Uninstall: always removes saved credentials and settings. Sync tables (submission
+ * snapshots, logs, purge history) are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is
+ * true in wp-config.php. Form plugin entries are never touched.
+ *
+ * @package FormSyncCore
+ */
+
+defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
+
+delete_option( 'fsc_credentials' );
+delete_option( 'fsc_settings' );
+delete_option( 'fsc_forms' );
+delete_transient( 'fsc_gs_token' );
+
+if ( function_exists( 'as_unschedule_all_actions' ) ) {
+	foreach ( array( 'fsc_run_chain', 'fsc_purge_batch', 'fsc_sweep' ) as $hook ) {
+		as_unschedule_all_actions( $hook );
+	}
+}
+foreach ( array( 'fsc_run_chain', 'fsc_purge_batch', 'fsc_sweep' ) as $hook ) {
+	wp_unschedule_hook( $hook );
+}
+
+if ( defined( 'FSC_REMOVE_DATA_ON_UNINSTALL' ) && FSC_REMOVE_DATA_ON_UNINSTALL ) {
+	global $wpdb;
+	foreach ( array( 'submissions', 'dest_status', 'log', 'purges' ) as $t ) {
+		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}fsc_{$t}" ); // phpcs:ignore WordPress.DB
+	}
+	delete_option( 'fsc_db_version' );
+	delete_option( 'fsc_installed_at' );
+}

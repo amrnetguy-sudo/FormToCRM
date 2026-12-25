@@ -1,0 +1,21 @@
+.fsc-wrap .fsc-card{background:#fff;border:1px solid #dcdcde;border-radius:6px;padding:12px 16px;margin:12px 0;max-width:960px}
+.fsc-wrap .fsc-card h3{margin:.2em 0 .5em}
+.fsc-chain-head{display:flex;align-items:center;gap:10px}
+.fsc-move .button{min-width:32px;padding:0 6px}
+.fsc-map{max-width:900px}.fsc-map input{width:100%}
+.fsc-badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;line-height:18px;background:#dcdcde;color:#1d2327}
+.fsc-badge.fsc-success{background:#d1f0d9;color:#0a5c22}
+.fsc-badge.fsc-pending{background:#fcf0c3;color:#6b4e00}
+.fsc-badge.fsc-failed{background:#f9d6d6;color:#8a1414}
+.fsc-badge.fsc-na{background:#ececec;color:#555}
+.fsc-table tr.fsc-stale td,.fsc-table td.fsc-stale{background:#fff4e5 !important}
+.fsc-dest-line{margin-bottom:4px}
+.fsc-err-msg{color:#8a1414;font-size:12px}
+.fsc-error{color:#b32d2e;font-weight:600}.fsc-ok{color:#0a5c22}
+.fsc-warn{color:#996800;margin-left:8px}
+.fsc-inline{margin-left:10px}
+.fsc-summary li{font-size:14px}
+.fsc-progress{background:#eee;border-radius:4px;height:14px;max-width:500px;overflow:hidden}
+.fsc-progress span{display:block;height:100%;background:#2271b1}
+.button.button-danger{background:#b32d2e;border-color:#b32d2e}
+.button.button-danger:disabled{background:#ccc !important;border-color:#ccc !important}

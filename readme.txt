@@ -1,0 +1,73 @@
+=== Form Sync Core ===
+Contributors: amrnetguy
+Tags: formidable, google sheets, mailchimp, hubspot, sync
+Requires at least: 6.9
+Tested up to: 7.0
+Requires PHP: 7.4
+Stable tag: 0.1.1
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Send Formidable Forms submissions to Google Sheets, Mailchimp and HubSpot in the order you choose, with retries, status tracking and a safe manual purge.
+
+== Description ==
+
+* Pick the destinations for each form and the order they run in.
+* Every destination runs on its own. If one fails, the others still run.
+* Sending happens in the background (Action Scheduler), so the form never slows down.
+* Automatic retries for rate limits and server errors (1 min, 5 min, 30 min, 2 hours by default).
+* Errors that a retry can't fix (wrong key, missing permission) are marked Failed right away.
+* Status screen: Success / Pending / Failed per form, last error, "Retry now".
+* Manual purge: deletes only submissions delivered to every destination, after you confirm. Pending and Failed are always kept. Nothing is ever deleted automatically.
+* Your form's notification emails are not changed.
+* Mailchimp contacts who unsubscribed are never re-subscribed.
+
+== Installation ==
+
+1. Install and activate Formidable Forms.
+2. Upload and activate Form Sync Core.
+3. Form Sync > Settings: turn on the destinations you want, paste their keys, click Test connection.
+4. Form Sync > Forms: pick a form, tick destinations, set the order, map the fields, save.
+5. Submit the form and watch Form Sync > Status.
+
+Keys can also go in wp-config.php instead of the database:
+
+    define( 'FSC_GOOGLE_SERVICE_ACCOUNT_JSON', '{...json key...}' );
+    define( 'FSC_MAILCHIMP_API_KEY', 'xxxx-us21' );
+    define( 'FSC_HUBSPOT_TOKEN', 'pat-...' );
+
+Keys saved in the database are encrypted with your site's WordPress salts. If you change the salts, paste the keys again.
+
+== External services ==
+
+This plugin sends form data only to the services you turn on and connect to a form.
+
+* Google Sheets API and Google OAuth (sheets.googleapis.com, oauth2.googleapis.com): appends a row with the mapped fields to your sheet. Google Terms: https://policies.google.com/terms Privacy: https://policies.google.com/privacy
+* Mailchimp Marketing API (<dc>.api.mailchimp.com): adds or updates the contact in your audience. Terms: https://mailchimp.com/legal/terms/ Privacy: https://www.intuit.com/privacy/statement/
+* HubSpot CRM API (api.hubapi.com): creates or updates the contact. Terms: https://legal.hubspot.com/terms-of-service Privacy: https://legal.hubspot.com/privacy-policy
+
+Nothing is sent anywhere until you add credentials and connect a form.
+
+== Frequently Asked Questions ==
+
+= Sending is slow or only happens when I visit the site =
+WordPress background tasks run when someone visits. For reliable timing, ask your host to call wp-cron.php from a real cron job every 1 to 5 minutes.
+
+= What happens to entries from before I installed the plugin? =
+They are never sent and never deleted automatically. The Purge screen can delete them by date if you choose.
+
+= Where is the data kept? =
+An encrypted copy of each tracked submission's mapped fields is kept so retries work even for forms that don't store entries. It is deleted when you purge that submission.
+
+= Uninstall =
+Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
+
+== Changelog ==
+
+= 0.1.1 =
+* Google Sheets: header row is re-read on Retry now, after saving form settings, and whenever a mapped column is missing. Empty header rows are never cached.
+* New submissions start sending within seconds, even from the front end.
+* Status screen: Background queue box with "Send due items now" and a link to only Form Sync jobs.
+
+= 0.1.0 =
+* First version: Formidable Forms source; Google Sheets, Mailchimp and HubSpot destinations.

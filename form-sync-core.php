@@ -1,0 +1,47 @@
+<?php
+/**
+ * Plugin Name:       Form Sync Core
+ * Description:       Sends Formidable Forms submissions to Google Sheets, Mailchimp and HubSpot in the order you choose, with retries, status tracking and a safe manual purge.
+ * Version:           0.1.1
+ * Requires at least: 6.9
+ * Requires PHP:      7.4
+ * Author:            Amr
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       form-sync-core
+ *
+ * @package FormSyncCore
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'FSC_VERSION', '0.1.1' );
+define( 'FSC_FILE', __FILE__ );
+define( 'FSC_DIR', plugin_dir_path( __FILE__ ) );
+define( 'FSC_URL', plugin_dir_url( __FILE__ ) );
+
+// Bundled Action Scheduler. If another plugin (e.g. WooCommerce) ships a newer copy, Action Scheduler loads only the newest one.
+if ( file_exists( FSC_DIR . 'vendor/woocommerce/action-scheduler/action-scheduler.php' ) ) {
+	require_once FSC_DIR . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
+}
+
+require_once FSC_DIR . 'includes/class-fsc-util.php';
+require_once FSC_DIR . 'includes/class-fsc-crypto.php';
+require_once FSC_DIR . 'includes/class-fsc-settings.php';
+require_once FSC_DIR . 'includes/class-fsc-db.php';
+require_once FSC_DIR . 'includes/class-fsc-scheduler.php';
+require_once FSC_DIR . 'includes/class-fsc-submission.php';
+require_once FSC_DIR . 'includes/class-fsc-chain.php';
+require_once FSC_DIR . 'includes/class-fsc-purge.php';
+require_once FSC_DIR . 'includes/adapters/class-fsc-adapter.php';
+require_once FSC_DIR . 'includes/adapters/class-fsc-adapter-formidable.php';
+require_once FSC_DIR . 'includes/destinations/class-fsc-result.php';
+require_once FSC_DIR . 'includes/destinations/class-fsc-destination.php';
+require_once FSC_DIR . 'includes/destinations/class-fsc-dest-google-sheets.php';
+require_once FSC_DIR . 'includes/destinations/class-fsc-dest-mailchimp.php';
+require_once FSC_DIR . 'includes/destinations/class-fsc-dest-hubspot.php';
+require_once FSC_DIR . 'includes/class-fsc-plugin.php';
+
+register_activation_hook( __FILE__, array( 'FSC_Plugin', 'activate' ) );
+
+add_action( 'plugins_loaded', array( 'FSC_Plugin', 'instance' ), 20 );
