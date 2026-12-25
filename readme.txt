@@ -1,16 +1,19 @@
 === Form Sync Core ===
 Contributors: amrnetguy
-Tags: formidable, google sheets, mailchimp, hubspot, sync
+Tags: formidable, google sheets, mailchimp, hubspot, zapier
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.4.1
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Send Formidable Forms submissions to Google Sheets, Mailchimp and HubSpot in the order you choose, with retries, status tracking and a safe manual purge.
+Send Formidable Forms submissions to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
 
 == Description ==
+
+**Free:** Google Sheets. **Form Sync Pro** (licence key from the store): Mailchimp, HubSpot, Zapier / webhooks (also Make, n8n or any https address), and "Request a connection" to ask for another service. Enter the key in Form Sync > Get Pro. Without an active licence, Pro destinations are paused: their settings stay saved, new submissions are recorded as "needs Pro" and can be retried once the licence is active.
+
 
 * Pick the destinations for each form and the order they run in.
 * Every destination runs on its own. If one fails, the others still run.
@@ -50,7 +53,14 @@ This plugin sends form data only to the services you turn on and connect to a fo
 * Mailchimp Marketing API (<dc>.api.mailchimp.com): adds or updates the contact in your audience. Terms: https://mailchimp.com/legal/terms/ Privacy: https://www.intuit.com/privacy/statement/
 * HubSpot CRM and Communication Preferences APIs (api.hubapi.com): creates or updates the contact and, if you pick a newsletter for the form, subscribes them to it. Terms: https://legal.hubspot.com/terms-of-service Privacy: https://legal.hubspot.com/privacy-policy
 
-Nothing is sent anywhere until you add credentials and connect a form.
+* Zapier / webhooks (Pro): posts the submission as JSON to the address you paste for a form (for example hooks.zapier.com). Zapier Terms: https://zapier.com/legal Privacy: https://zapier.com/privacy
+* The plugin's store (tech.amrnetguy.com): once a day asks for updates and, with a licence key, checks the licence. Sends only the plugin version, this site's address and the key. "Request a connection" (Pro) sends what you type into it, through the store, to the plugin's author.
+
+Form data is not sent anywhere until you add credentials and connect a form.
+
+== Webhook format (Pro) ==
+
+POST, JSON: {"event":"form.submitted","id":"<uuid, same on retries>","created_at":"2026-12-25T18:04:05Z","test":false,"plugin":"form-sync-core","version":"0.5.0","site":"https://example.com/","data":{...}}. "data" is flat: every form field (named after its label, or the name you type in the mapping), plus form_name, form_type, site_name, site_url, submission_id and form_id. Headers: X-Webhook-Event, X-Webhook-Id, X-Webhook-Timestamp and X-Webhook-Signature (sha256= HMAC-SHA256 of "timestamp.body" with the secret shown in Settings). A 2xx answer counts as delivered, 410 stops, anything else is retried. "Send test" sends the form's fields with sample values and "test": true.
 
 == Frequently Asked Questions ==
 
@@ -67,6 +77,12 @@ An encrypted copy of each tracked submission's mapped fields is kept so retries 
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.5.0 =
+* Free and Pro. Free: Google Sheets. Form Sync Pro (licence key): Mailchimp, HubSpot and the new Zapier / webhook destination. Sites that already use Mailchimp or HubSpot keep every setting; they pause until the key is entered, and nothing is lost (new submissions wait as "needs Pro" for Retry).
+* New: Zapier / webhook destination (Pro), one address per form, signed requests, "Send test".
+* New: Request a connection (Pro): ask for another service from inside the plugin.
+* New: updates from the plugin's store through the WordPress Updates screen, signature-checked.
 
 = 0.4.1 =
 * HubSpot: dates are now sent the way each property expects. Date-only properties get the site's local day (HubSpot needs midnight UTC); date-and-time properties get the exact time. Fixes "INVALID_DATE ... not midnight" errors.

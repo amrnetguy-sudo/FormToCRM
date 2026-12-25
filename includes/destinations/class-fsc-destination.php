@@ -53,6 +53,26 @@ abstract class FSC_Destination {
 		return array();
 	}
 
+	/** Pro destinations need a Form Sync Pro licence. Their settings are kept either way. */
+	public function is_pro() {
+		return false;
+	}
+
+	/** Pro destination on a site without an active Form Sync Pro licence. */
+	public function is_locked() {
+		return $this->is_pro() && ! FSC_License::is_pro();
+	}
+
+	/** Whether the Settings screen asks for an API key or token. */
+	public function has_credential_field() {
+		return true;
+	}
+
+	/** Help above the field mapping on the Forms screen. */
+	public function map_help() {
+		return '';
+	}
+
 	/** Help text shown under the credential box. */
 	public function credential_help() {
 		return '';

@@ -26,6 +26,7 @@ class FSC_Settings {
 				'google_sheets' => false,
 				'mailchimp'     => false,
 				'hubspot'       => false,
+				'webhook'       => false,
 			),
 			'retry'      => array(
 				'max_attempts' => 5,
@@ -138,12 +139,15 @@ class FSC_Settings {
 
 	/**
 	 * Destinations that will actually run for a form, in order: chosen for the form AND enabled globally.
+	 * Pro destinations without a licence are included for new submissions (they are recorded as needing Pro, so
+	 * they can be retried once the licence is active), and left out when sending older entries.
 	 */
-	public static function active_chain( $source, $form_id ) {
+	public static function active_chain( $source, $form_id, $include_locked = true ) {
 		$cfg = self::form( $source, $form_id );
 		$out = array();
 		foreach ( (array) $cfg['chain'] as $dest ) {
-			if ( self::is_enabled( $dest ) && FSC_Plugin::destination( $dest ) ) {
+			$d = FSC_Plugin::destination( $dest );
+			if ( self::is_enabled( $dest ) && $d && ( $include_locked || ! $d->is_locked() ) ) {
 				$out[] = $dest;
 			}
 		}

@@ -142,6 +142,8 @@ class FSC_Chain {
 				$result = FSC_Result::fail( 'Unknown destination.', 0, false );
 			} elseif ( ! FSC_Settings::is_enabled( $st->destination ) ) {
 				$result = FSC_Result::fail( 'Destination is turned off in settings.', 0, false );
+			} elseif ( $dest->is_locked() ) {
+				$result = FSC_Result::fail( $dest->label() . ' needs a Form Sync Pro licence (Form Sync → Licence). Nothing was sent; use Retry once the licence is active.', 0, false );
 			} else {
 				$cfg = isset( $form_cfg['dest'][ $st->destination ] ) ? (array) $form_cfg['dest'][ $st->destination ] : array();
 				try {
