@@ -50,11 +50,19 @@ abstract class FSC_Adapter {
 	 * @param string|null $form_id Limit to one form, or null for all.
 	 * @param string      $before  UTC datetime.
 	 * @param int         $limit   Max rows (0 = no limit).
+	 * @param array       $opts    Optional: after (UTC datetime), after_id (int), exclude_drafts (bool).
 	 * @return string[]
 	 */
-	abstract public function untracked_entries( $form_id, $before, $limit = 0 );
+	abstract public function untracked_entries( $form_id, $before, $limit = 0, $opts = array() );
 
-	abstract public function count_untracked_entries( $form_id, $before );
+	abstract public function count_untracked_entries( $form_id, $before, $opts = array() );
+
+	/**
+	 * Read one stored entry as a normalized submission (used to send older entries).
+	 *
+	 * @return array|null
+	 */
+	abstract public function normalize( $submission_id );
 
 	/** Hand a normalized submission to the core. */
 	protected function emit( $normalized ) {

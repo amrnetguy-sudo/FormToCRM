@@ -168,10 +168,24 @@ class FSC_Adapter_Formidable extends FSC_Adapter {
 		return array( $wpdb->prefix . 'frm_items', $wpdb->prefix . 'frm_item_metas' );
 	}
 
-	private function untracked_where( $form_id, $before ) {
+	/**
+	 * @param array $opts after (UTC datetime, inclusive), after_id (int), exclude_drafts (bool).
+	 */
+	private function untracked_where( $form_id, $before, $opts = array() ) {
 		global $wpdb;
 		$sql  = ' FROM ' . $wpdb->prefix . 'frm_items i WHERE i.parent_item_id = 0 AND i.created_at < %s';
 		$args = array( $before );
+		if ( ! empty( $opts['after'] ) ) {
+			$sql   .= ' AND i.created_at >= %s';
+			$args[] = $opts['after'];
+		}
+		if ( ! empty( $opts['after_id'] ) ) {
+			$sql   .= ' AND i.id > %d';
+			$args[] = (int) $opts['after_id'];
+		}
+		if ( ! empty( $opts['exclude_drafts'] ) ) {
+			$sql .= ' AND i.is_draft = 0';
+		}
 		if ( null !== $form_id && '' !== $form_id ) {
 			$sql   .= ' AND i.form_id = %d';
 			$args[] = (int) $form_id;
@@ -180,9 +194,9 @@ class FSC_Adapter_Formidable extends FSC_Adapter {
 		return array( $sql, $args );
 	}
 
-	public function untracked_entries( $form_id, $before, $limit = 0 ) {
+	public function untracked_entries( $form_id, $before, $limit = 0, $opts = array() ) {
 		global $wpdb;
-		list( $sql, $args ) = $this->untracked_where( $form_id, $before );
+		list( $sql, $args ) = $this->untracked_where( $form_id, $before, $opts );
 		$sql = 'SELECT i.id' . $sql . ' ORDER BY i.id ASC';
 		if ( $limit ) {
 			$sql   .= ' LIMIT %d';
@@ -191,9 +205,9 @@ class FSC_Adapter_Formidable extends FSC_Adapter {
 		return $wpdb->get_col( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB
 	}
 
-	public function count_untracked_entries( $form_id, $before ) {
+	public function count_untracked_entries( $form_id, $before, $opts = array() ) {
 		global $wpdb;
-		list( $sql, $args ) = $this->untracked_where( $form_id, $before );
+		list( $sql, $args ) = $this->untracked_where( $form_id, $before, $opts );
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*)' . $sql, $args ) ); // phpcs:ignore WordPress.DB
 	}
 }

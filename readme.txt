@@ -4,7 +4,7 @@ Tags: formidable, google sheets, mailchimp, hubspot, sync
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.1.1
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,7 +54,7 @@ Nothing is sent anywhere until you add credentials and connect a form.
 WordPress background tasks run when someone visits. For reliable timing, ask your host to call wp-cron.php from a real cron job every 1 to 5 minutes.
 
 = What happens to entries from before I installed the plugin? =
-They are never sent and never deleted automatically. The Purge screen can delete them by date if you choose.
+They are never sent or deleted automatically. Use Form Sync > Send older entries to send them on purpose, or the Purge screen to delete them by date.
 
 = Where is the data kept? =
 An encrypted copy of each tracked submission's mapped fields is kept so retries work even for forms that don't store entries. It is deleted when you purge that submission.
@@ -63,6 +63,9 @@ An encrypted copy of each tracked submission's mapped fields is kept so retries 
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.2.0 =
+* New: Form Sync > Send older entries. Sends entries saved before Form Sync was set up for a form, in the background, with the usual retries. Never sends an entry twice.
 
 = 0.1.1 =
 * Google Sheets: header row is re-read on Retry now, after saving form settings, and whenever a mapped column is missing. Empty header rows are never cached.
