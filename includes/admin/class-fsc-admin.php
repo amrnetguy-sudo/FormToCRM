@@ -43,7 +43,7 @@ class FSC_Admin {
 		if ( ! current_user_can( self::CAP ) || FSC_Plugin::instance()->adapters() ) {
 			return;
 		}
-		echo '<div class="notice notice-warning"><p>' . esc_html__( 'Form Sync Core needs Formidable Forms to be installed and active.', 'form-sync-core' ) . '</p></div>';
+		echo '<div class="notice notice-warning"><p>' . esc_html__( 'Form Sync Core needs Formidable Forms, or the Divi theme or Divi Builder, to be active.', 'form-sync-core' ) . '</p></div>';
 	}
 
 	/* ---------------- Helpers ---------------- */
@@ -89,9 +89,12 @@ class FSC_Admin {
 	}
 
 	/** All forms from all adapters: "source:form_id" => "Form name (Adapter)". */
-	private static function all_forms() {
+	private static function all_forms( $with_entries_only = false ) {
 		$out = array();
 		foreach ( FSC_Plugin::instance()->adapters() as $slug => $a ) {
+			if ( $with_entries_only && ! $a->stores_entries() ) {
+				continue;
+			}
 			foreach ( $a->forms() as $id => $name ) {
 				$out[ $slug . ':' . $id ] = $name;
 			}
@@ -318,12 +321,15 @@ class FSC_Admin {
 	/* ---------------- Forms: chain + mapping ---------------- */
 
 	public static function page_forms() {
+		foreach ( FSC_Plugin::instance()->adapters() as $a ) {
+			$a->refresh();
+		}
 		$forms = self::all_forms();
 		$sel   = isset( $_GET['form'] ) ? sanitize_text_field( wp_unslash( $_GET['form'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		self::header( __( 'Form Sync: Forms', 'form-sync-core' ) );
 
 		if ( ! $forms ) {
-			echo '<p>' . esc_html__( 'No forms found. Create a form in Formidable Forms first.', 'form-sync-core' ) . '</p></div>';
+			echo '<p>' . esc_html__( 'No forms found. Create a form in Formidable Forms, or add a Contact Form module to a Divi page, first.', 'form-sync-core' ) . '</p></div>';
 			return;
 		}
 		if ( ! isset( $forms[ $sel ] ) ) {
@@ -337,9 +343,9 @@ class FSC_Admin {
 					$labels[] = $cd->label() . ( $cd->is_locked() ? ' (' . __( 'needs Pro', 'form-sync-core' ) . ')' : '' );
 				}
 				printf(
-					'<tr><td>%s <span class="description">#%s</span></td><td>%s</td><td><a class="button" href="%s">%s</a></td></tr>',
+					'<tr><td>%s <span class="description">%s</span></td><td>%s</td><td><a class="button" href="%s">%s</a></td></tr>',
 					esc_html( $name ),
-					esc_html( $form_id ),
+					esc_html( FSC_Plugin::instance()->adapter( $source )->label() . ' #' . $form_id ),
 					$labels ? esc_html( implode( ' → ', $labels ) ) : '<em>' . esc_html__( 'Not connected', 'form-sync-core' ) . '</em>',
 					esc_url( add_query_arg( array( 'page' => 'fsc-forms', 'form' => $key ), admin_url( 'admin.php' ) ) ),
 					esc_html__( 'Set up', 'form-sync-core' )
@@ -848,7 +854,7 @@ class FSC_Admin {
 	/* ---------------- Send older entries ---------------- */
 
 	public static function page_backfill() {
-		$forms = self::all_forms();
+		$forms = self::all_forms( true );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview.
 		$p       = FSC_Backfill::params_from_request( $_GET );
 		$preview = isset( $_GET['preview'] ) ? FSC_Backfill::preview( $p ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -888,7 +894,13 @@ class FSC_Admin {
 			echo '</div>';
 		}
 		?>
-		<p><?php esc_html_e( 'Send entries that were saved before Form Sync was set up for a form. Each one goes to the form\'s current destinations, in order, with the usual retries. Entries already handled by Form Sync are never sent twice.', 'form-sync-core' ); ?></p>
+		<p><?php esc_html_e( 'Send entries that were saved before Form Sync was set up for a form. Each one goes to the form\'s current destinations, in order, with the usual retries. Entries already handled by Form Sync are never sent twice.', 'form-sync-core' ); ?>
+		<?php
+		if ( FSC_Plugin::instance()->adapter( 'divi' ) ) {
+			esc_html_e( 'Divi does not save contact form entries, so its forms are not listed here.', 'form-sync-core' );
+		}
+		?>
+		</p>
 		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="fsc-card">
 			<input type="hidden" name="page" value="fsc-backfill">
 			<input type="hidden" name="preview" value="1">

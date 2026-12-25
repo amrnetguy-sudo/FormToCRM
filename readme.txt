@@ -1,14 +1,14 @@
 === Form Sync Core ===
 Contributors: amrnetguy
-Tags: formidable, google sheets, mailchimp, hubspot, zapier
+Tags: formidable, divi, google sheets, mailchimp, hubspot, zapier
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.5.1
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Send Formidable Forms submissions to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
+Send form submissions (Formidable Forms and Divi's contact form) to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
 
 == Description ==
 
@@ -27,7 +27,7 @@ Send Formidable Forms submissions to Google Sheets, with retries, status trackin
 
 == Installation ==
 
-1. Install and activate Formidable Forms.
+1. Use Formidable Forms, or Divi's own Contact Form module.
 2. Upload and activate Form Sync Core.
 3. Form Sync > Settings: turn on the destinations you want, paste their keys, click Test connection.
 4. Form Sync > Forms: pick a form, tick destinations, set the order, map the fields, save.
@@ -73,10 +73,16 @@ They are never sent or deleted automatically. Use Form Sync > Send older entries
 = Where is the data kept? =
 An encrypted copy of each tracked submission's mapped fields is kept so retries work even for forms that don't store entries. It is deleted when you purge that submission.
 
+= Which Divi forms work? =
+Divi's Contact Form module, on pages, in Theme Builder headers, bodies and footers, and in global library items. Open Form Sync > Forms after adding a form so it is found. Divi emails submissions but does not save them, so only submissions sent after you connect the form are synced. If you copy a page, the copy's form is a new form: connect it too. Divi's Email Optin module is not supported.
+
 = Uninstall =
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.6.0 =
+* New: works with Divi's own Contact Form module, on pages, in the Theme Builder and in global library items. Submissions that fail Divi's captcha, spam or required-field checks are never sent.
 
 = 0.5.1 =
 * Updates from the store: the "Enable auto-updates" switch is always shown, and an update gets a fresh download link just before it installs (links last one hour).

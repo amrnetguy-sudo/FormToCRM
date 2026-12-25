@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Form Sync Core
- * Description:       Sends Formidable Forms submissions to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
- * Version:           0.5.1
+ * Description:       Sends form submissions (Formidable Forms and Divi's contact form) to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
+ * Version:           0.6.0
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Update URI:        https://tech.amrnetguy.com/form-sync-core
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FSC_VERSION', '0.5.1' );
+define( 'FSC_VERSION', '0.6.0' );
 define( 'FSC_FILE', __FILE__ );
 define( 'FSC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FSC_URL', plugin_dir_url( __FILE__ ) );
@@ -39,6 +39,7 @@ require_once FSC_DIR . 'includes/class-fsc-purge.php';
 require_once FSC_DIR . 'includes/class-fsc-backfill.php';
 require_once FSC_DIR . 'includes/adapters/class-fsc-adapter.php';
 require_once FSC_DIR . 'includes/adapters/class-fsc-adapter-formidable.php';
+require_once FSC_DIR . 'includes/adapters/class-fsc-adapter-divi.php';
 require_once FSC_DIR . 'includes/destinations/class-fsc-result.php';
 require_once FSC_DIR . 'includes/destinations/class-fsc-destination.php';
 require_once FSC_DIR . 'includes/destinations/class-fsc-dest-google-sheets.php';

@@ -12,6 +12,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 delete_option( 'fsc_credentials' );
 delete_option( 'fsc_settings' );
 delete_option( 'fsc_forms' );
+delete_option( 'fsc_divi_forms' );
 delete_option( 'fsc_backfill_job' );
 delete_option( 'fsc_licence' );
 delete_transient( 'fsc_gs_token' );
