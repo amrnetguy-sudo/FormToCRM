@@ -16,6 +16,10 @@ class FSC_Dest_Mailchimp extends FSC_Destination {
 
 	const EMAIL_FIELD = 'email_address';
 
+	public function is_pro() {
+		return true;
+	}
+
 	public function slug() {
 		return 'mailchimp';
 	}

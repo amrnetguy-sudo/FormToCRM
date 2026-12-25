@@ -15,7 +15,7 @@ class FSC_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
-		foreach ( array( 'save_settings', 'test', 'save_form', 'retry', 'purge', 'run_now', 'backfill', 'backfill_cancel', 'send_anyway' ) as $a ) {
+		foreach ( array( 'save_settings', 'test', 'save_form', 'retry', 'purge', 'run_now', 'backfill', 'backfill_cancel', 'send_anyway', 'licence', 'request', 'webhook_secret', 'webhook_test' ) as $a ) {
 			add_action( 'admin_post_fsc_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 		add_action( 'admin_notices', array( __CLASS__, 'dependency_notice' ) );
@@ -28,6 +28,7 @@ class FSC_Admin {
 		add_submenu_page( 'fsc-status', __( 'Settings', 'form-sync-core' ), __( 'Settings', 'form-sync-core' ), self::CAP, 'fsc-settings', array( __CLASS__, 'page_settings' ) );
 		add_submenu_page( 'fsc-status', __( 'Send older entries', 'form-sync-core' ), __( 'Send older entries', 'form-sync-core' ), self::CAP, 'fsc-backfill', array( __CLASS__, 'page_backfill' ) );
 		add_submenu_page( 'fsc-status', __( 'Purge', 'form-sync-core' ), __( 'Purge', 'form-sync-core' ), self::CAP, 'fsc-purge', array( __CLASS__, 'page_purge' ) );
+		add_submenu_page( 'fsc-status', __( 'Form Sync Pro', 'form-sync-core' ), FSC_License::is_pro() ? __( 'Pro licence', 'form-sync-core' ) : __( 'Get Pro', 'form-sync-core' ), self::CAP, 'fsc-licence', array( __CLASS__, 'page_licence' ) );
 	}
 
 	public static function assets( $hook ) {
@@ -113,11 +114,42 @@ class FSC_Admin {
 				$plain    = FSC_Settings::credential( $slug );
 				$constant = FSC_Settings::uses_constant( $slug );
 				?>
+				<?php if ( $d->is_locked() ) : ?>
+					<div class="fsc-card fsc-locked">
+						<h3><?php echo esc_html( $d->label() ); ?> <span class="fsc-pro-badge">PRO</span></h3>
+						<p class="description"><?php echo esc_html( $d->credential_help() ); ?></p>
+						<p>
+							<?php
+							echo esc_html(
+								! empty( $s['enabled'][ $slug ] ) || ( is_string( $plain ) && '' !== $plain )
+									? __( 'Your settings for this are kept, and it works again as soon as Form Sync Pro is active.', 'form-sync-core' )
+									: __( 'Part of Form Sync Pro.', 'form-sync-core' )
+							);
+							?>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=fsc-licence' ) ); ?>"><?php esc_html_e( 'Get Pro or enter your key', 'form-sync-core' ); ?></a>
+						</p>
+					</div>
+					<?php continue; ?>
+				<?php endif; ?>
 				<div class="fsc-card">
 					<h3>
 						<label><input type="checkbox" name="enabled[<?php echo esc_attr( $slug ); ?>]" value="1" <?php checked( ! empty( $s['enabled'][ $slug ] ) ); ?>> <?php echo esc_html( $d->label() ); ?></label>
+						<?php if ( $d->is_pro() ) : ?>
+							<span class="fsc-pro-badge">PRO</span>
+						<?php endif; ?>
 					</h3>
 					<p class="description"><?php echo esc_html( $d->credential_help() ); ?></p>
+					<?php if ( ! $d->has_credential_field() ) : ?>
+						<?php if ( 'webhook' === $slug ) : ?>
+							<details><summary><?php esc_html_e( 'Signing secret (to check requests in your receiver)', 'form-sync-core' ); ?></summary>
+								<p><code><?php echo esc_html( FSC_Dest_Webhook::secret() ); ?></code></p>
+								<p class="description"><?php esc_html_e( 'Header X-Webhook-Signature is sha256= followed by the HMAC-SHA256 of "timestamp.body" (timestamp from X-Webhook-Timestamp) with this secret. Zapier does not need it.', 'form-sync-core' ); ?></p>
+								<p><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fsc_webhook_secret' ), 'fsc_webhook_secret' ) ); ?>"><?php esc_html_e( 'Make a new secret', 'form-sync-core' ); ?></a></p>
+							</details>
+						<?php endif; ?>
+					</div>
+					<?php continue; ?>
+					<?php endif; ?>
 					<?php if ( false === $plain ) : ?>
 						<p class="fsc-error"><?php esc_html_e( 'The saved credential can no longer be decrypted (the site salts probably changed). Please paste it again.', 'form-sync-core' ); ?></p>
 					<?php endif; ?>
@@ -147,6 +179,13 @@ class FSC_Admin {
 					<?php endif; ?>
 				</div>
 			<?php endforeach; ?>
+			<p class="fsc-request-link">
+				<?php if ( FSC_License::is_pro() ) : ?>
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=fsc-licence#fsc-request' ) ); ?>"><?php esc_html_e( 'Need another connection? Request it', 'form-sync-core' ); ?></a>
+				<?php else : ?>
+					<span class="description"><?php esc_html_e( 'Need another connection? Pro customers can ask for one and we build it.', 'form-sync-core' ); ?></span>
+				<?php endif; ?>
+			</p>
 
 			<h2><?php esc_html_e( 'Retry policy', 'form-sync-core' ); ?></h2>
 			<table class="form-table">
@@ -204,8 +243,11 @@ class FSC_Admin {
 		$clear   = isset( $_POST['clear'] ) ? (array) wp_unslash( $_POST['clear'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		foreach ( FSC_Plugin::destinations() as $slug => $d ) {
+			if ( $d->is_locked() ) {
+				continue; // Not shown without Pro: keep its switch and credential exactly as they are.
+			}
 			$s['enabled'][ $slug ] = ! empty( $enabled[ $slug ] );
-			if ( FSC_Settings::uses_constant( $slug ) ) {
+			if ( ! $d->has_credential_field() || FSC_Settings::uses_constant( $slug ) ) {
 				continue;
 			}
 			if ( ! empty( $clear[ $slug ] ) ) {
@@ -265,7 +307,7 @@ class FSC_Admin {
 		self::guard( 'fsc_test' );
 		$slug = isset( $_GET['dest'] ) ? sanitize_key( wp_unslash( $_GET['dest'] ) ) : '';
 		$d    = FSC_Plugin::destination( $slug );
-		if ( ! $d ) {
+		if ( ! $d || $d->is_locked() ) {
 			self::back( 'fsc-settings' );
 		}
 		$r = $d->test_connection();
@@ -291,7 +333,8 @@ class FSC_Admin {
 				$chain                    = FSC_Settings::active_chain( $source, $form_id );
 				$labels                   = array();
 				foreach ( $chain as $c ) {
-					$labels[] = FSC_Plugin::destination( $c )->label();
+					$cd       = FSC_Plugin::destination( $c );
+					$labels[] = $cd->label() . ( $cd->is_locked() ? ' (' . __( 'needs Pro', 'form-sync-core' ) . ')' : '' );
 				}
 				printf(
 					'<tr><td>%s <span class="description">#%s</span></td><td>%s</td><td><a class="button" href="%s">%s</a></td></tr>',
@@ -335,6 +378,25 @@ class FSC_Admin {
 				$dcfg    = isset( $cfg['dest'][ $slug ] ) ? (array) $cfg['dest'][ $slug ] : array();
 				$on      = in_array( $slug, (array) $cfg['chain'], true );
 				$global  = ! empty( $s['enabled'][ $slug ] );
+				if ( $d->is_locked() ) {
+					?>
+					<div class="fsc-card fsc-chain-item fsc-locked" data-slug="<?php echo esc_attr( $slug ); ?>">
+						<input type="hidden" name="order[]" value="<?php echo esc_attr( $slug ); ?>">
+						<div class="fsc-chain-head">
+							<span class="fsc-move">
+								<button type="button" class="button fsc-up" aria-label="<?php esc_attr_e( 'Move up', 'form-sync-core' ); ?>">↑</button>
+								<button type="button" class="button fsc-down" aria-label="<?php esc_attr_e( 'Move down', 'form-sync-core' ); ?>">↓</button>
+							</span>
+							<strong><?php echo esc_html( $d->label() ); ?></strong> <span class="fsc-pro-badge">PRO</span>
+							<span class="description">
+								<?php echo esc_html( $on ? __( 'Set up for this form. Its settings are kept and it runs again once Form Sync Pro is active.', 'form-sync-core' ) : __( 'Part of Form Sync Pro.', 'form-sync-core' ) ); ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=fsc-licence' ) ); ?>"><?php esc_html_e( 'Get Pro', 'form-sync-core' ); ?></a>
+							</span>
+						</div>
+					</div>
+					<?php
+					continue;
+				}
 				$suggest = array();
 				$err     = '';
 				if ( $load === $slug ) {
@@ -367,7 +429,13 @@ class FSC_Admin {
 							<?php $val = isset( $dcfg[ $f['key'] ] ) ? $dcfg[ $f['key'] ] : ( isset( $f['default'] ) ? $f['default'] : '' ); ?>
 							<p>
 								<label><?php echo esc_html( $f['label'] ); ?><br>
-								<?php if ( 'select' === $f['type'] ) : ?>
+								<?php if ( 'secret_url' === $f['type'] ) : ?>
+									<?php $saved_url = FSC_Dest_Webhook::url_from_cfg( $dcfg ); ?>
+									<input type="url" class="large-text" autocomplete="off" name="dest[<?php echo esc_attr( $slug ); ?>][<?php echo esc_attr( $f['key'] ); ?>]" value="" placeholder="<?php echo esc_attr( '' !== $saved_url ? __( 'Saved: ', 'form-sync-core' ) . substr( $saved_url, 0, 32 ) . '…' . substr( $saved_url, -4 ) . ' ' . __( '(paste a new one to replace it)', 'form-sync-core' ) : 'https://hooks.zapier.com/hooks/catch/…' ); ?>">
+									<?php if ( '' !== $saved_url ) : ?>
+										<br><label class="fsc-inline"><input type="checkbox" name="dest_clear[<?php echo esc_attr( $slug ); ?>][<?php echo esc_attr( $f['key'] ); ?>]" value="1"> <?php esc_html_e( 'Remove saved address', 'form-sync-core' ); ?></label>
+									<?php endif; ?>
+								<?php elseif ( 'select' === $f['type'] ) : ?>
 									<select name="dest[<?php echo esc_attr( $slug ); ?>][<?php echo esc_attr( $f['key'] ); ?>]">
 										<?php foreach ( $f['options'] as $ov => $ol ) : ?>
 											<option value="<?php echo esc_attr( $ov ); ?>" <?php selected( $val, $ov ); ?>><?php echo esc_html( $ol ); ?></option>
@@ -386,7 +454,9 @@ class FSC_Admin {
 						<h4><?php esc_html_e( 'Field mapping', 'form-sync-core' ); ?></h4>
 						<p class="description">
 							<?php
-							if ( 'google_sheets' === $slug ) {
+							if ( '' !== $d->map_help() ) {
+								echo esc_html( $d->map_help() );
+							} elseif ( 'google_sheets' === $slug ) {
 								esc_html_e( 'Type the column header (row 1 of the tab) each field should go into. Leave blank to skip. Unmapped columns stay blank.', 'form-sync-core' );
 							} elseif ( 'mailchimp' === $slug ) {
 								esc_html_e( 'Map the email field to email_address (required). Other fields go to merge tags such as FNAME or LNAME.', 'form-sync-core' );
@@ -425,6 +495,10 @@ class FSC_Admin {
 							<?php endforeach; ?>
 							</tbody>
 						</table>
+						<?php if ( 'webhook' === $slug && '' !== FSC_Dest_Webhook::url_from_cfg( $dcfg ) ) : ?>
+							<p><a class="button" href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'fsc_webhook_test', 'form' => $sel ), admin_url( 'admin-post.php' ) ), 'fsc_webhook_test' ) ); ?>"><?php esc_html_e( 'Send test', 'form-sync-core' ); ?></a>
+							<span class="description"><?php esc_html_e( 'Sends this form\'s fields with sample values (marked "test": true), so Zapier can learn them. Save first.', 'form-sync-core' ); ?></span></p>
+						<?php endif; ?>
 					</div>
 				</div>
 			<?php endforeach; ?>
@@ -451,18 +525,51 @@ class FSC_Admin {
 		$on    = isset( $_POST['chain'] ) ? (array) wp_unslash( $_POST['chain'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$chain = array();
 		foreach ( $order as $slug ) {
-			if ( isset( $all[ $slug ] ) && ! empty( $on[ $slug ] ) && ! in_array( $slug, $chain, true ) ) {
+			if ( ! isset( $all[ $slug ] ) || in_array( $slug, $chain, true ) ) {
+				continue;
+			}
+			// A Pro destination without a licence isn't editable here: it keeps its place in the chain.
+			$is_on = $all[ $slug ]->is_locked() ? in_array( $slug, (array) $old['chain'], true ) : ! empty( $on[ $slug ] );
+			if ( $is_on ) {
 				$chain[] = $slug;
+			}
+		}
+		foreach ( (array) $old['chain'] as $slug ) {
+			if ( isset( $all[ $slug ] ) && $all[ $slug ]->is_locked() && ! in_array( $slug, $chain, true ) ) {
+				$chain[] = $slug; // Never drop a locked destination, even if the page didn't send its row.
 			}
 		}
 
 		$dest_in = isset( $_POST['dest'] ) ? (array) wp_unslash( $_POST['dest'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$map_in  = isset( $_POST['map'] ) ? (array) wp_unslash( $_POST['map'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$keys    = FSC_Plugin::instance()->adapter( $source )->field_keys( $form_id ) + FSC_Plugin::meta_field_keys();
+		$clear   = isset( $_POST['dest_clear'] ) ? (array) wp_unslash( $_POST['dest_clear'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$dest    = array();
+		$errors  = array();
 		foreach ( $all as $slug => $d ) {
+			if ( $d->is_locked() ) {
+				$dest[ $slug ] = isset( $old['dest'][ $slug ] ) ? (array) $old['dest'][ $slug ] : array();
+				continue;
+			}
 			$dcfg = array();
 			foreach ( $d->form_settings_fields( $keys ) as $f ) {
+				if ( 'secret_url' === $f['type'] ) {
+					$prev = isset( $old['dest'][ $slug ][ $f['key'] ] ) ? (string) $old['dest'][ $slug ][ $f['key'] ] : '';
+					$new  = isset( $dest_in[ $slug ][ $f['key'] ] ) ? trim( (string) $dest_in[ $slug ][ $f['key'] ] ) : '';
+					if ( ! empty( $clear[ $slug ][ $f['key'] ] ) ) {
+						$prev = '';
+					}
+					if ( '' !== $new ) {
+						$valid = FSC_Dest_Webhook::validate_url( $new );
+						if ( is_wp_error( $valid ) ) {
+							$errors[] = $valid->get_error_message();
+						} else {
+							$prev = FSC_Crypto::encrypt( $valid );
+						}
+					}
+					$dcfg[ $f['key'] ] = $prev;
+					continue;
+				}
 				$v = isset( $dest_in[ $slug ][ $f['key'] ] ) ? sanitize_text_field( (string) $dest_in[ $slug ][ $f['key'] ] ) : '';
 				if ( 'select' === $f['type'] && ! isset( $f['options'][ $v ] ) ) {
 					$v = isset( $f['default'] ) ? $f['default'] : '';
@@ -501,11 +608,14 @@ class FSC_Admin {
 			FSC_Dest_Google_Sheets::flush_header_cache();
 		}
 
-		$warn = array();
-		if ( in_array( 'mailchimp', $chain, true ) && ! in_array( FSC_Dest_Mailchimp::EMAIL_FIELD, $dest['mailchimp']['map'], true ) && ! in_array( 'EMAIL', $dest['mailchimp']['map'], true ) ) {
+		$warn = $errors;
+		if ( in_array( 'webhook', $chain, true ) && empty( $dest['webhook']['url'] ) && ! $all['webhook']->is_locked() ) {
+			$warn[] = __( 'Zapier / webhook: paste the webhook address for this form.', 'form-sync-core' );
+		}
+		if ( in_array( 'mailchimp', $chain, true ) && isset( $dest['mailchimp']['map'] ) && ! in_array( FSC_Dest_Mailchimp::EMAIL_FIELD, $dest['mailchimp']['map'], true ) && ! in_array( 'EMAIL', $dest['mailchimp']['map'], true ) ) {
 			$warn[] = __( 'Mailchimp needs a field mapped to email_address.', 'form-sync-core' );
 		}
-		if ( in_array( 'hubspot', $chain, true ) && ! in_array( 'email', $dest['hubspot']['map'], true ) ) {
+		if ( in_array( 'hubspot', $chain, true ) && isset( $dest['hubspot']['map'] ) && ! in_array( 'email', $dest['hubspot']['map'], true ) ) {
 			$warn[] = __( 'HubSpot: map a field to "email" so existing contacts can be updated.', 'form-sync-core' );
 		}
 		$msg = __( 'Form settings saved.', 'form-sync-core' );
@@ -994,5 +1104,143 @@ class FSC_Admin {
 		$p      = FSC_Purge::params_from_request( $_POST );
 		$job_id = FSC_Purge::start( $p );
 		self::back( 'fsc-purge', array( 'job' => $job_id ) );
+	}
+
+	/* ---------------- Pro licence and requests ---------------- */
+
+	public static function page_licence() {
+		$st  = FSC_License::state();
+		$pro = FSC_License::is_pro();
+		self::header( __( 'Form Sync Pro', 'form-sync-core' ) );
+		?>
+		<div class="fsc-card">
+			<h2><?php esc_html_e( 'Free and Pro', 'form-sync-core' ); ?></h2>
+			<p><?php esc_html_e( 'Form Sync is free with Google Sheets. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks (which also work with Make and n8n), and you can ask us to build another connection for you.', 'form-sync-core' ); ?></p>
+			<?php if ( $pro ) : ?>
+				<p class="fsc-ok"><strong><?php esc_html_e( 'Form Sync Pro is active on this site.', 'form-sync-core' ); ?></strong>
+				<?php
+				if ( FSC_License::expires() ) {
+					/* translators: %s: date */
+					printf( ' ' . esc_html__( 'Paid until %s.', 'form-sync-core' ), esc_html( wp_date( get_option( 'date_format' ), FSC_License::expires() ) ) );
+				}
+				?>
+				</p>
+			<?php else : ?>
+				<p><a class="button button-primary" href="<?php echo esc_url( FSC_License::store_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get Form Sync Pro', 'form-sync-core' ); ?></a></p>
+			<?php endif; ?>
+		</div>
+
+		<div class="fsc-card">
+			<h2><?php esc_html_e( 'Licence key', 'form-sync-core' ); ?></h2>
+			<?php if ( '' !== FSC_License::key() ) : ?>
+				<?php $key = FSC_License::key(); ?>
+				<p><?php esc_html_e( 'Key:', 'form-sync-core' ); ?> <code><?php echo esc_html( substr( $key, 0, 4 ) . str_repeat( '•', 12 ) . substr( $key, -5 ) ); ?></code>
+				<?php if ( ! $pro ) : ?>
+					<br><span class="fsc-error">
+					<?php
+					echo esc_html( ! empty( $st['message'] ) ? $st['message'] : __( 'This licence is not active. Renew it on the store, or enter another key.', 'form-sync-core' ) );
+					?>
+					</span>
+					<a href="<?php echo esc_url( FSC_License::store_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Renew', 'form-sync-core' ); ?></a>
+				<?php endif; ?>
+				</p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="fsc_licence">
+					<input type="hidden" name="do" value="remove">
+					<?php wp_nonce_field( 'fsc_licence' ); ?>
+					<?php submit_button( __( 'Remove the key from this site', 'form-sync-core' ), 'secondary', 'submit', false ); ?>
+					<p class="description"><?php esc_html_e( 'Frees this site on your licence so you can use it elsewhere. Your Pro settings stay saved here.', 'form-sync-core' ); ?></p>
+				</form>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="fsc_licence">
+					<input type="hidden" name="do" value="add">
+					<?php wp_nonce_field( 'fsc_licence' ); ?>
+					<p><input type="text" name="key" class="regular-text code" autocomplete="off" placeholder="FSC-XXXXX-XXXXX-XXXXX-XXXXX">
+					<?php submit_button( __( 'Activate', 'form-sync-core' ), 'primary', 'submit', false ); ?></p>
+					<p class="description"><?php esc_html_e( 'You find your key in My Account → My plugins on the store.', 'form-sync-core' ); ?></p>
+				</form>
+			<?php endif; ?>
+			<p class="description"><?php esc_html_e( 'Privacy: once a day this site asks the store for updates and (with a key) checks the licence. It sends only the plugin version, this site\'s address and the key.', 'form-sync-core' ); ?></p>
+		</div>
+
+		<div class="fsc-card fsc-request" id="fsc-request">
+			<h2><?php esc_html_e( 'Request a connection', 'form-sync-core' ); ?> <span class="fsc-pro-badge">PRO</span></h2>
+			<?php if ( $pro ) : ?>
+				<p><?php esc_html_e( 'Need Form Sync to send to another service (a CRM, an email tool, your own system)? Tell us which one and what should happen, and we will build it for you.', 'form-sync-core' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="fsc_request">
+					<?php wp_nonce_field( 'fsc_request' ); ?>
+					<p><label><?php esc_html_e( 'Service', 'form-sync-core' ); ?><br><input type="text" name="service" class="regular-text" maxlength="80" required placeholder="<?php esc_attr_e( 'e.g. Pipedrive', 'form-sync-core' ); ?>"></label></p>
+					<p><label><?php esc_html_e( 'What should happen?', 'form-sync-core' ); ?><br><textarea name="message" rows="5" maxlength="3000" required></textarea></label></p>
+					<p><label><?php esc_html_e( 'Reply to', 'form-sync-core' ); ?><br><input type="email" name="email" class="regular-text" required value="<?php echo esc_attr( wp_get_current_user()->user_email ); ?>"></label></p>
+					<?php submit_button( __( 'Send request', 'form-sync-core' ), 'primary', 'submit', false ); ?>
+					<p class="description"><?php esc_html_e( 'Sent through the store with your licence. Only what you typed here, the site address and your licence are included.', 'form-sync-core' ); ?></p>
+				</form>
+			<?php else : ?>
+				<p><?php esc_html_e( 'With Form Sync Pro you can ask us to build a connection to another service, and we build it for you.', 'form-sync-core' ); ?></p>
+			<?php endif; ?>
+		</div>
+		</div>
+		<?php
+	}
+
+	public static function handle_licence() {
+		self::guard( 'fsc_licence' );
+		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		if ( 'remove' === $do ) {
+			FSC_License::deactivate();
+			self::flash( 'success', __( 'The key was removed from this site. Your Pro settings are kept.', 'form-sync-core' ) );
+		} else {
+			$key = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
+			$r   = FSC_License::activate( $key );
+			self::flash( $r['success'] ? 'success' : 'error', $r['message'] );
+		}
+		self::back( 'fsc-licence' );
+	}
+
+	public static function handle_request() {
+		self::guard( 'fsc_request' );
+		$service = isset( $_POST['service'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['service'] ) ), 0, 80 ) : '';
+		$message = isset( $_POST['message'] ) ? substr( sanitize_textarea_field( wp_unslash( $_POST['message'] ) ), 0, 3000 ) : '';
+		$email   = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+		if ( '' === trim( $service ) || '' === trim( $message ) || ! is_email( $email ) ) {
+			self::flash( 'error', __( 'Please fill in the service, what should happen and a valid email address.', 'form-sync-core' ) );
+			self::back( 'fsc-licence' );
+		}
+		/* translators: %s: service name */
+		$r = FSC_License::request( $email, sprintf( __( 'Connection request: %s', 'form-sync-core' ), $service ), $message . "\n\n" . sprintf( 'Form Sync %s, WordPress %s', FSC_VERSION, get_bloginfo( 'version' ) ) );
+		self::flash( $r['success'] ? 'success' : 'error', $r['message'] );
+		self::back( 'fsc-licence' );
+	}
+
+	public static function handle_webhook_secret() {
+		self::guard( 'fsc_webhook_secret' );
+		if ( FSC_License::is_pro() ) {
+			FSC_Dest_Webhook::regenerate_secret();
+			self::flash( 'success', __( 'A new signing secret was made. Update it in any receiver that checks signatures.', 'form-sync-core' ) );
+		}
+		self::back( 'fsc-settings' );
+	}
+
+	public static function handle_webhook_test() {
+		self::guard( 'fsc_webhook_test' );
+		$sel   = isset( $_GET['form'] ) ? sanitize_text_field( wp_unslash( $_GET['form'] ) ) : '';
+		$forms = self::all_forms();
+		$d     = FSC_Plugin::destination( 'webhook' );
+		if ( ! isset( $forms[ $sel ] ) || ! $d || $d->is_locked() ) {
+			self::back( 'fsc-forms' );
+		}
+		list( $source, $form_id ) = explode( ':', $sel, 2 );
+		$cfg                      = FSC_Settings::form( $source, $form_id );
+		$dcfg                     = isset( $cfg['dest']['webhook'] ) ? (array) $cfg['dest']['webhook'] : array();
+		$url                      = FSC_Dest_Webhook::url_from_cfg( $dcfg );
+		if ( '' === $url ) {
+			self::flash( 'error', __( 'Paste the webhook address and save first.', 'form-sync-core' ) );
+		} else {
+			$r = $d->post( $url, FSC_Dest_Webhook::sample( $source, $form_id ), $dcfg, true );
+			self::flash( $r->ok ? 'success' : 'error', $d->label() . ': ' . ( $r->ok ? __( 'Test sent.', 'form-sync-core' ) . ' ' . $r->message : $r->message ) );
+		}
+		self::back( 'fsc-forms', array( 'form' => $sel ) );
 	}
 }

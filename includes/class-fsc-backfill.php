@@ -55,7 +55,7 @@ class FSC_Backfill {
 		if ( ! $adapter ) {
 			return new WP_Error( 'fsc_bf', __( 'That form plugin is not active.', 'form-sync-core' ) );
 		}
-		$chain = FSC_Settings::active_chain( $source, $form_id );
+		$chain = FSC_Settings::active_chain( $source, $form_id, false );
 		if ( ! $chain ) {
 			return new WP_Error( 'fsc_bf', __( 'This form has no active destinations yet. Set it up under Form Sync > Forms first.', 'form-sync-core' ) );
 		}

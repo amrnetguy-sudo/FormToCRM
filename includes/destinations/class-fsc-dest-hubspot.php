@@ -14,6 +14,10 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	/** Communication preferences (subscription types) API, date-versioned. */
 	const PREFS = 'https://api.hubapi.com/communication-preferences/2026-09/';
 
+	public function is_pro() {
+		return true;
+	}
+
 	public function slug() {
 		return 'hubspot';
 	}

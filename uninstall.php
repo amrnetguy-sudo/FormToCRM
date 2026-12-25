@@ -13,7 +13,10 @@ delete_option( 'fsc_credentials' );
 delete_option( 'fsc_settings' );
 delete_option( 'fsc_forms' );
 delete_option( 'fsc_backfill_job' );
+delete_option( 'fsc_licence' );
 delete_transient( 'fsc_gs_token' );
+delete_site_transient( 'fsc_update_info' );
+wp_clear_scheduled_hook( 'fsc_licence_check' );
 
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	foreach ( array( 'fsc_run_chain', 'fsc_purge_batch', 'fsc_sweep', 'fsc_backfill_batch' ) as $hook ) {

@@ -20,3 +20,6 @@
 .button.button-danger{background:#b32d2e;border-color:#b32d2e}
 .button.button-danger:disabled{background:#ccc !important;border-color:#ccc !important}
 .fsc-badge.fsc-blocked{background:#e6e0f5;color:#4b2a8a}
+.fsc-pro-badge{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;line-height:18px;font-weight:600;background:#2271b1;color:#fff;vertical-align:middle;margin-left:6px}
+.fsc-wrap .fsc-card.fsc-locked{background:#f6f7f7;color:#50575e}
+.fsc-request textarea{width:100%;max-width:640px}
