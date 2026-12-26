@@ -4,7 +4,7 @@ Tags: formidable, divi, google sheets, mailchimp, hubspot, zapier
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,10 @@ Divi's Contact Form module, on pages, in Theme Builder headers, bodies and foote
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 0.7.0 =
+* New: "Try Pro free for 30 days, no card needed" under Form Sync > Get Pro, when the store offers a trial. When it ends, the site goes back to the free version and Pro settings stay saved.
+* New: "Check the licence again" button, for right after buying or renewing.
 
 = 0.6.0 =
 * New: works with Divi's own Contact Form module, on pages, in the Theme Builder and in global library items. Submissions that fail Divi's captcha, spam or required-field checks are never sent.
