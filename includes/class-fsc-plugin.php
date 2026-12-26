@@ -40,7 +40,7 @@ class FSC_Plugin {
 		FSC_Backfill::init();
 		FSC_License::init();
 
-		$candidates = apply_filters( 'fsc_adapters', array( new FSC_Adapter_Formidable() ) );
+		$candidates = apply_filters( 'fsc_adapters', array( new FSC_Adapter_Formidable(), new FSC_Adapter_Divi() ) );
 		foreach ( $candidates as $adapter ) {
 			if ( $adapter instanceof FSC_Adapter && $adapter->is_available() ) {
 				$this->adapters[ $adapter->slug() ] = $adapter;

@@ -28,6 +28,14 @@ abstract class FSC_Adapter {
 	/** Register the form plugin's hooks. */
 	abstract public function init();
 
+	/** Whether the form plugin keeps its entries, so older ones can be sent. */
+	public function stores_entries() {
+		return true;
+	}
+
+	/** Look for new or changed forms. Called when the Forms screen is opened. */
+	public function refresh() {}
+
 	/** @return array form_id => form name */
 	abstract public function forms();
 
