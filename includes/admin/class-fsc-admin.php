@@ -1127,18 +1127,30 @@ class FSC_Admin {
 		?>
 		<div class="fsc-card">
 			<h2><?php esc_html_e( 'Free and Pro', 'form-sync-core' ); ?></h2>
-			<p><?php esc_html_e( 'Form Sync is free with Google Sheets. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks (which also work with Make and n8n), and you can ask us to build another connection for you.', 'form-sync-core' ); ?></p>
+			<p><?php esc_html_e( 'Form Sync is free with Google Sheets. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks (which also work with Make and n8n), and you can ask us to build another connection for you. It also lets AI assistants such as Claude and ChatGPT check your forms.', 'form-sync-core' ); ?></p>
 			<?php if ( $pro ) : ?>
 				<p class="fsc-ok"><strong><?php esc_html_e( 'Form Sync Pro is active on this site.', 'form-sync-core' ); ?></strong>
 				<?php
 				if ( FSC_License::expires() ) {
-					/* translators: %s: date */
-					printf( ' ' . esc_html__( 'Paid until %s.', 'form-sync-core' ), esc_html( wp_date( get_option( 'date_format' ), FSC_License::expires() ) ) );
+					$until = wp_date( get_option( 'date_format' ), FSC_License::expires() );
+					if ( FSC_License::is_trial() ) {
+						/* translators: %s: date */
+						echo esc_html( ' ' . sprintf( __( 'Free trial until %s. Nothing is charged; buy a plan with the same email address and this key keeps working.', 'form-sync-core' ), $until ) );
+						echo ' <a href="' . esc_url( FSC_License::store_url() ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'See the plans', 'form-sync-core' ) . '</a>';
+					} else {
+						/* translators: %s: date */
+						echo esc_html( ' ' . sprintf( __( 'Paid until %s.', 'form-sync-core' ), $until ) );
+					}
 				}
 				?>
 				</p>
 			<?php else : ?>
-				<p><a class="button button-primary" href="<?php echo esc_url( FSC_License::store_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get Form Sync Pro', 'form-sync-core' ); ?></a></p>
+				<?php $try = FSC_License::trial_offer(); ?>
+				<?php if ( $try ) : ?>
+					<p><a class="button button-primary" href="<?php echo esc_url( $try['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( sprintf( /* translators: %d: days */ __( 'Try Pro free for %d days, no card needed', 'form-sync-core' ), $try['days'] ) ); ?></a></p>
+					<p class="description"><?php esc_html_e( 'The button opens our store, where you get a free account and your trial key. Paste the key below. When the trial ends you are back on the free version, and your Pro settings stay saved.', 'form-sync-core' ); ?></p>
+				<?php endif; ?>
+				<p><a class="button<?php echo $try ? '' : ' button-primary'; ?>" href="<?php echo esc_url( FSC_License::store_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get Form Sync Pro', 'form-sync-core' ); ?></a></p>
 			<?php endif; ?>
 		</div>
 
@@ -1153,9 +1165,15 @@ class FSC_Admin {
 					echo esc_html( ! empty( $st['message'] ) ? $st['message'] : __( 'This licence is not active. Renew it on the store, or enter another key.', 'form-sync-core' ) );
 					?>
 					</span>
-					<a href="<?php echo esc_url( FSC_License::store_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Renew', 'form-sync-core' ); ?></a>
+					<a href="<?php echo esc_url( FSC_License::store_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( isset( $st['status'] ) && 'trial_ended' === $st['status'] ? __( 'See the plans', 'form-sync-core' ) : __( 'Renew', 'form-sync-core' ) ); ?></a>
 				<?php endif; ?>
 				</p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="fsc_licence">
+					<input type="hidden" name="do" value="check">
+					<?php wp_nonce_field( 'fsc_licence' ); ?>
+					<p><?php submit_button( __( 'Check the licence again', 'form-sync-core' ), 'secondary', 'submit', false ); ?></p>
+				</form>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="fsc_licence">
 					<input type="hidden" name="do" value="remove">
@@ -1174,6 +1192,19 @@ class FSC_Admin {
 				</form>
 			<?php endif; ?>
 			<p class="description"><?php esc_html_e( 'Privacy: once a day this site asks the store for updates and (with a key) checks the licence. It sends only the plugin version, this site\'s address and the key.', 'form-sync-core' ); ?></p>
+		</div>
+
+		<div class="fsc-card" id="fsc-assistant">
+			<h2><?php esc_html_e( 'AI assistant', 'form-sync-core' ); ?> <span class="fsc-pro-badge">PRO</span></h2>
+			<p><?php esc_html_e( 'Ask Claude, ChatGPT or another AI assistant "Did any form submissions fail this week?" or "Send the failed ones again".', 'form-sync-core' ); ?></p>
+			<?php if ( $pro ) : ?>
+				<ol>
+					<li><?php esc_html_e( 'In Plugins → Add Plugin, search for "WPVibe", then install and activate it. It is made by another company and has its own account, with a free plan.', 'form-sync-core' ); ?></li>
+					<li><?php esc_html_e( 'Open the WPVibe menu and follow its steps to connect this website and your AI assistant.', 'form-sync-core' ); ?></li>
+					<li><?php esc_html_e( 'Start a new chat and ask. There is nothing to set up in Form Sync.', 'form-sync-core' ); ?></li>
+				</ol>
+				<p class="description"><?php esc_html_e( 'The assistant sees counts, form names and error messages, not what visitors typed. Before it sends anything, it has to show you what and ask.', 'form-sync-core' ); ?></p>
+			<?php endif; ?>
 		</div>
 
 		<div class="fsc-card fsc-request" id="fsc-request">
@@ -1200,7 +1231,11 @@ class FSC_Admin {
 	public static function handle_licence() {
 		self::guard( 'fsc_licence' );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
-		if ( 'remove' === $do ) {
+		if ( 'check' === $do ) {
+			FSC_License::check();
+			FSC_License::refresh_updates();
+			self::flash( FSC_License::is_pro() ? 'success' : 'error', FSC_License::is_pro() ? __( 'Form Sync Pro is active on this site.', 'form-sync-core' ) : __( 'The store says this licence is not active.', 'form-sync-core' ) );
+		} elseif ( 'remove' === $do ) {
 			FSC_License::deactivate();
 			self::flash( 'success', __( 'The key was removed from this site. Your Pro settings are kept.', 'form-sync-core' ) );
 		} else {

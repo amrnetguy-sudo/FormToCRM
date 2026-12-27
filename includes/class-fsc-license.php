@@ -37,6 +37,9 @@ class FSC_License {
 	const CACHE      = 'fsc_update_info';
 	const GRACE_DAYS = 14;
 
+	/** A free trial ends on its day; this only bridges the time until the daily check after buying. */
+	const TRIAL_GRACE_DAYS = 1;
+
 	public static function init() {
 		add_action( self::CRON, array( __CLASS__, 'check' ) );
 		add_action( 'init', array( __CLASS__, 'schedule' ) );
@@ -104,7 +107,30 @@ class FSC_License {
 	public static function is_pro() {
 		$s       = self::state();
 		$expires = isset( $s['expires'] ) ? (int) $s['expires'] : 0;
-		return '' !== self::key() && isset( $s['status'] ) && 'active' === $s['status'] && ( 0 === $expires || time() < $expires + self::GRACE_DAYS * DAY_IN_SECONDS );
+		return '' !== self::key() && isset( $s['status'] ) && 'active' === $s['status'] && ( 0 === $expires || time() < $expires + ( self::is_trial() ? self::TRIAL_GRACE_DAYS : self::GRACE_DAYS ) * DAY_IN_SECONDS );
+	}
+
+	public static function is_trial() {
+		return ! empty( self::state()['trial'] );
+	}
+
+	/**
+	 * The free Pro trial the store offers this site, or an empty array. Not offered once a key was entered.
+	 *
+	 * @return array days (int), url (string)
+	 */
+	public static function trial_offer() {
+		$s = self::state();
+		$t = isset( $s['trial_offer'] ) && is_array( $s['trial_offer'] ) ? $s['trial_offer'] : array();
+		return ! empty( $t['days'] ) && ! empty( $t['url'] ) && '' === self::key() ? $t : array();
+	}
+
+	/** Only an https address on the store itself is accepted. */
+	private static function clean_offer( $t ) {
+		$url  = is_array( $t ) && isset( $t['url'] ) ? (string) $t['url'] : '';
+		$days = is_array( $t ) && isset( $t['days'] ) ? (int) $t['days'] : 0;
+		$ok   = $days > 0 && 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) && wp_parse_url( self::server(), PHP_URL_HOST ) === wp_parse_url( $url, PHP_URL_HOST );
+		return $ok ? array( 'days' => $days, 'url' => esc_url_raw( $url ) ) : array();
 	}
 
 	public static function expires() {
@@ -180,6 +206,7 @@ class FSC_License {
 	private static function from_reply( $b ) {
 		return array(
 			'status'  => isset( $b['status'] ) && in_array( $b['status'], array( 'active', 'expired', 'revoked' ), true ) ? $b['status'] : 'invalid',
+			'trial'   => ! empty( $b['trial'] ),
 			'expires' => isset( $b['expires'] ) ? (int) $b['expires'] : 0,
 			'checked' => time(),
 			'message' => '',
@@ -251,11 +278,14 @@ class FSC_License {
 		if ( 200 === $res['status'] && ! empty( $res['body']['pro_url'] ) && 0 === strpos( (string) $res['body']['pro_url'], 'https://' ) ) {
 			self::save( array( 'store_url' => esc_url_raw( (string) $res['body']['pro_url'] ) ) );
 		}
+		if ( 200 === $res['status'] ) {
+			self::save( array( 'trial_offer' => self::clean_offer( isset( $res['body']['trial'] ) ? $res['body']['trial'] : null ) ) );
+		}
 		set_site_transient( self::CACHE, $info, 200 === $res['status'] ? 12 * HOUR_IN_SECONDS : HOUR_IN_SECONDS );
 		return $info;
 	}
 
-	private static function refresh_updates() {
+	public static function refresh_updates() {
 		self::info( true );
 		$t = get_site_transient( 'update_plugins' );
 		if ( is_object( $t ) ) {

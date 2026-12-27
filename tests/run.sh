@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the Divi adapter on a throwaway WordPress in Docker, over HTTP, with a pretend Divi theme.
+# Tests the Divi adapter and the free Pro trial on a throwaway WordPress in Docker, over HTTP, with a pretend Divi theme.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD; NET=fsc-test; DB=fsc-db; WEB=fsc-web; VOL=fsc-wp
@@ -41,6 +41,8 @@ expect "field hidden by a condition" $C "submit_n=0&f[name]=Amy&f[email]=amy@exa
 expect "global library form" $(id useglobal) "submit_n=0&f[email]=amy@example.com&f[company]=O'Neil" p$G-1 "O'Neil"
 expect "Divi 4 form, quotes not slashed" $D "submit4_n=0&f[name]=O'Neil&f[email]=amy@example.com" p$D-1 "\"O'Neil\""
 wp eval-file $P/edits.php "$IDS" || FAIL=1
+wp eval-file $P/trial.php || FAIL=1
+wp eval-file $P/abilities.php || FAIL=1
 LOG=$(docker exec $WEB sh -c 'cat /var/www/html/wp-content/debug.log 2>/dev/null' || true)
 if grep -q form-sync-core <<<"$LOG"; then echo "FAIL debug.log:"; grep form-sync-core <<<"$LOG" | sort -u | head; FAIL=1; else echo "ok   clean debug.log"; fi
 [ $FAIL = 0 ] && echo "All passed" || { echo "Failed"; exit 1; }

@@ -39,6 +39,7 @@ class FSC_Plugin {
 		FSC_Purge::init();
 		FSC_Backfill::init();
 		FSC_License::init();
+		FSC_Abilities::init();
 
 		$candidates = apply_filters( 'fsc_adapters', array( new FSC_Adapter_Formidable(), new FSC_Adapter_Divi() ) );
 		foreach ( $candidates as $adapter ) {
