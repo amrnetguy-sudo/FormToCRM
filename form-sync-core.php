@@ -46,6 +46,7 @@ require_once FSC_DIR . 'includes/destinations/class-fsc-dest-google-sheets.php';
 require_once FSC_DIR . 'includes/destinations/class-fsc-dest-mailchimp.php';
 require_once FSC_DIR . 'includes/destinations/class-fsc-dest-hubspot.php';
 require_once FSC_DIR . 'includes/destinations/class-fsc-dest-webhook.php';
+require_once FSC_DIR . 'includes/class-fsc-abilities.php';
 require_once FSC_DIR . 'includes/class-fsc-plugin.php';
 
 register_activation_hook( __FILE__, array( 'FSC_Plugin', 'activate' ) );

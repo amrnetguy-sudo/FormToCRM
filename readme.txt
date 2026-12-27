@@ -12,7 +12,7 @@ Send form submissions (Formidable Forms and Divi's contact form) to Google Sheet
 
 == Description ==
 
-**Free:** Google Sheets. **Form Sync Pro** (licence key from the store): Mailchimp, HubSpot, Zapier / webhooks (also Make, n8n or any https address), and "Request a connection" to ask for another service. Enter the key in Form Sync > Get Pro. Without an active licence, Pro destinations are paused: their settings stay saved, new submissions are recorded as "needs Pro" and can be retried once the licence is active.
+**Free:** Google Sheets. **Form Sync Pro** (licence key from the store): Mailchimp, HubSpot, Zapier / webhooks (also Make, n8n or any https address), "Request a connection" to ask for another service, and AI assistant support (WordPress abilities, for example through WPVibe). Enter the key in Form Sync > Get Pro. Without an active licence, Pro destinations are paused: their settings stay saved, new submissions are recorded as "needs Pro" and can be retried once the licence is active.
 
 
 * Pick the destinations for each form and the order they run in.
@@ -84,6 +84,7 @@ Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMO
 = 1.0.0 =
 * New: "Try Pro free for 30 days, no card needed" under Form Sync > Get Pro, when the store offers a trial. When it ends, the site goes back to the free version and Pro settings stay saved.
 * New: "Check the licence again" button, for right after buying or renewing.
+* New (Pro): AI assistants such as Claude and ChatGPT can check the sync status, list failed or blocked submissions and send them again, after you say yes. Works through WordPress abilities, for example with the WPVibe plugin. What visitors typed is never shown to the assistant.
 
 = 0.6.0 =
 * New: works with Divi's own Contact Form module, on pages, in the Theme Builder and in global library items. Submissions that fail Divi's captcha, spam or required-field checks are never sent.

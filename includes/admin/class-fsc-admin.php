@@ -1127,7 +1127,7 @@ class FSC_Admin {
 		?>
 		<div class="fsc-card">
 			<h2><?php esc_html_e( 'Free and Pro', 'form-sync-core' ); ?></h2>
-			<p><?php esc_html_e( 'Form Sync is free with Google Sheets. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks (which also work with Make and n8n), and you can ask us to build another connection for you.', 'form-sync-core' ); ?></p>
+			<p><?php esc_html_e( 'Form Sync is free with Google Sheets. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks (which also work with Make and n8n), and you can ask us to build another connection for you. It also lets AI assistants such as Claude and ChatGPT check your forms.', 'form-sync-core' ); ?></p>
 			<?php if ( $pro ) : ?>
 				<p class="fsc-ok"><strong><?php esc_html_e( 'Form Sync Pro is active on this site.', 'form-sync-core' ); ?></strong>
 				<?php
@@ -1192,6 +1192,19 @@ class FSC_Admin {
 				</form>
 			<?php endif; ?>
 			<p class="description"><?php esc_html_e( 'Privacy: once a day this site asks the store for updates and (with a key) checks the licence. It sends only the plugin version, this site\'s address and the key.', 'form-sync-core' ); ?></p>
+		</div>
+
+		<div class="fsc-card" id="fsc-assistant">
+			<h2><?php esc_html_e( 'AI assistant', 'form-sync-core' ); ?> <span class="fsc-pro-badge">PRO</span></h2>
+			<p><?php esc_html_e( 'Ask Claude, ChatGPT or another AI assistant "Did any form submissions fail this week?" or "Send the failed ones again".', 'form-sync-core' ); ?></p>
+			<?php if ( $pro ) : ?>
+				<ol>
+					<li><?php esc_html_e( 'In Plugins → Add Plugin, search for "WPVibe", then install and activate it. It is made by another company and has its own account, with a free plan.', 'form-sync-core' ); ?></li>
+					<li><?php esc_html_e( 'Open the WPVibe menu and follow its steps to connect this website and your AI assistant.', 'form-sync-core' ); ?></li>
+					<li><?php esc_html_e( 'Start a new chat and ask. There is nothing to set up in Form Sync.', 'form-sync-core' ); ?></li>
+				</ol>
+				<p class="description"><?php esc_html_e( 'The assistant sees counts, form names and error messages, not what visitors typed. Before it sends anything, it has to show you what and ask.', 'form-sync-core' ); ?></p>
+			<?php endif; ?>
 		</div>
 
 		<div class="fsc-card fsc-request" id="fsc-request">
