@@ -27,7 +27,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	}
 
 	public function credential_help() {
-		return __( 'Private App access token (Settings > Integrations > Private Apps, or Development > Legacy apps). Scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.schemas.contacts.read. For newsletters also add communication_preferences.read_write (or subscriptions-definition-read, subscriptions-status-read and subscriptions-status-write).', 'form-sync-core' );
+		return __( 'HubSpot service key (Development > Keys > Service keys). Scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.schemas.contacts.read. For newsletters also add communication_preferences.read and communication_preferences.write, or, if HubSpot lists these instead, subscriptions-definition-read, subscriptions-status-read and subscriptions-status-write. The access token of a private app you made earlier works too.', 'form-sync-core' );
 	}
 
 	private function headers() {
@@ -50,7 +50,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	 */
 	public function subscription_types( $fresh = false ) {
 		if ( '' === $this->credential() ) {
-			return new WP_Error( 'fsc_hs', 'HubSpot access token is missing.' );
+			return new WP_Error( 'fsc_hs', 'HubSpot key is missing.' );
 		}
 		$cached = $fresh ? false : get_transient( 'fsc_hs_subs' );
 		if ( is_array( $cached ) ) {
@@ -295,7 +295,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 
 	public function send( $submission, $cfg ) {
 		if ( '' === $this->credential() ) {
-			return FSC_Result::fail( 'HubSpot access token is missing.', 0, false );
+			return FSC_Result::fail( 'HubSpot key is missing.', 0, false );
 		}
 		$props = $this->mapped_values( $submission, $cfg );
 		if ( empty( $props ) ) {
@@ -377,7 +377,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 
 	public function test_connection() {
 		if ( '' === $this->credential() ) {
-			return FSC_Result::fail( 'HubSpot access token is missing.' );
+			return FSC_Result::fail( 'HubSpot key is missing.' );
 		}
 		$resp = $this->request( 'GET', self::API . 'objects/contacts?limit=1', array( 'headers' => $this->headers() ) );
 		if ( 200 === $this->code( $resp ) ) {

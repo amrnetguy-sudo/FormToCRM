@@ -88,6 +88,7 @@ Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMO
 * New (Pro): Kit, formerly ConvertKit. Adds people to a Kit form with its confirmation email (double opt-in), or subscribes them right away; optional tag and custom fields.
 * New (Pro): ActiveCampaign. Creates or updates the contact, with custom fields, and optionally adds a list and a tag.
 * Both can sign people up only when a checkbox on the form is ticked, and never re-subscribe anyone who unsubscribed.
+* The HubSpot and Mailchimp key instructions match their current rules: HubSpot service keys replace private apps, and new Mailchimp keys last one year.
 
 = 1.0.1 =
 * Fix: saved connections and the licence key keep working when the site's WordPress security keys (salts) change, for example through a security plugin. Form Sync keeps its own key in a small file in wp-content (form-sync-key-1.php); keep that file when you move the site.
