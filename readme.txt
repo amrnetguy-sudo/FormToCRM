@@ -83,6 +83,7 @@ Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMO
 
 = 1.0.1 =
 * Fix: saved connections and the licence key keep working when the site's WordPress security keys (salts) change, for example through a security plugin. Form Sync keeps its own key in a small file in wp-content (form-sync-key-1.php); keep that file when you move the site.
+* New: links to the guides, FAQs and support in the Form Sync menu, at the bottom of its screens and on the Plugins screen.
 
 = 1.0.0 =
 * New: "Try Pro free for 30 days, no card needed" under Form Sync > Get Pro, when the store offers a trial. When it ends, the site goes back to the free version and Pro settings stay saved.

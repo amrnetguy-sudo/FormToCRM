@@ -11,6 +11,8 @@ defined( 'ABSPATH' ) || exit;
 class FSC_Admin {
 
 	const CAP = 'manage_options';
+	const GUIDES  = 'https://support.amrnetguy.com/knowledgebase.php?category=4';
+	const SUPPORT = 'https://support.amrnetguy.com/index.php?a=add';
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
@@ -19,6 +21,8 @@ class FSC_Admin {
 			add_action( 'admin_post_fsc_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 		add_action( 'admin_notices', array( __CLASS__, 'dependency_notice' ) );
+		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
+		add_filter( 'admin_footer_text', array( __CLASS__, 'footer' ) );
 	}
 
 	public static function menu() {
@@ -29,6 +33,32 @@ class FSC_Admin {
 		add_submenu_page( 'fsc-status', __( 'Send older entries', 'form-sync-core' ), __( 'Send older entries', 'form-sync-core' ), self::CAP, 'fsc-backfill', array( __CLASS__, 'page_backfill' ) );
 		add_submenu_page( 'fsc-status', __( 'Purge', 'form-sync-core' ), __( 'Purge', 'form-sync-core' ), self::CAP, 'fsc-purge', array( __CLASS__, 'page_purge' ) );
 		add_submenu_page( 'fsc-status', __( 'Form Sync Pro', 'form-sync-core' ), FSC_License::is_pro() ? __( 'Pro licence', 'form-sync-core' ) : __( 'Get Pro', 'form-sync-core' ), self::CAP, 'fsc-licence', array( __CLASS__, 'page_licence' ) );
+		global $submenu;
+		if ( current_user_can( self::CAP ) ) {
+			$submenu['fsc-status'][] = array( esc_html__( 'Help', 'form-sync-core' ) . ' &#8599;', self::CAP, esc_url( self::GUIDES ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- adding one item to our own menu.
+		}
+	}
+
+	/** Guides and support on the Plugins screen. */
+	public static function row_meta( $links, $file ) {
+		if ( plugin_basename( FSC_FILE ) === $file ) {
+			$links['fsc_guides']  = self::help_link( self::GUIDES, __( 'Guides and FAQs', 'form-sync-core' ) );
+			$links['fsc_support'] = self::help_link( self::SUPPORT, __( 'Contact support', 'form-sync-core' ) );
+		}
+		return $links;
+	}
+
+	/** Guides and support at the bottom of Form Sync screens. */
+	public static function footer( $text ) {
+		$screen = get_current_screen();
+		if ( ! $screen || false === strpos( (string) $screen->id, 'fsc-' ) ) {
+			return $text;
+		}
+		return esc_html__( 'Need help with Form Sync?', 'form-sync-core' ) . ' ' . self::help_link( self::GUIDES, __( 'Guides and FAQs', 'form-sync-core' ) ) . ' | ' . self::help_link( self::SUPPORT, __( 'Contact support', 'form-sync-core' ) );
+	}
+
+	private static function help_link( $url, $label ) {
+		return '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '</a>';
 	}
 
 	public static function assets( $hook ) {
