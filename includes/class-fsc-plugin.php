@@ -69,7 +69,7 @@ class FSC_Plugin {
 	public static function destinations() {
 		if ( null === self::$destinations ) {
 			self::$destinations = array();
-			$list               = apply_filters( 'fsc_destinations', array( new FSC_Dest_Google_Sheets(), new FSC_Dest_Mailchimp(), new FSC_Dest_HubSpot(), new FSC_Dest_Webhook() ) );
+			$list               = apply_filters( 'fsc_destinations', array( new FSC_Dest_Google_Sheets(), new FSC_Dest_Mailchimp(), new FSC_Dest_HubSpot(), new FSC_Dest_Kit(), new FSC_Dest_ActiveCampaign(), new FSC_Dest_Webhook() ) );
 			foreach ( $list as $d ) {
 				if ( $d instanceof FSC_Destination ) {
 					self::$destinations[ $d->slug() ] = $d;

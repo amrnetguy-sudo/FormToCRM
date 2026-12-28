@@ -91,14 +91,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 				'help'    => __( 'People who send this form are subscribed to this HubSpot newsletter (subscription type). Make one per website in HubSpot: Settings > Marketing > Email > Subscriptions. Anyone who unsubscribed is never re-subscribed.', 'form-sync-core' ),
 			);
 		}
-		$fields[] = array(
-			'key'     => 'subscribe_if',
-			'label'   => __( 'Only subscribe when this field is filled in', 'form-sync-core' ),
-			'type'    => 'select',
-			'options' => array( '' => __( 'Always (newsletter signup form)', 'form-sync-core' ) ) + array_diff_key( $field_keys, FSC_Plugin::meta_field_keys() ),
-			'default' => '',
-			'help'    => __( 'For a contact form with an "also sign me up" checkbox, pick that checkbox here.', 'form-sync-core' ),
-		);
+		$fields[] = $this->subscribe_if_field( $field_keys, __( 'Only subscribe when this field is filled in', 'form-sync-core' ), __( 'For a contact form with an "also sign me up" checkbox, pick that checkbox here.', 'form-sync-core' ) );
 		$fields[] = array(
 			'key'     => 'legal_basis',
 			'label'   => __( 'Legal basis (for HubSpot GDPR settings)', 'form-sync-core' ),
@@ -204,15 +197,11 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	}
 
 	/** Should this submission be subscribed, given the form's newsletter settings? */
-	private function wants_subscription( $submission, $cfg ) {
+	protected function wants_subscription( $submission, $cfg ) {
 		if ( empty( $cfg['subscription_id'] ) || '' === preg_replace( '/[^0-9]/', '', (string) $cfg['subscription_id'] ) ) {
 			return false;
 		}
-		if ( ! empty( $cfg['subscribe_if'] ) ) {
-			$v = isset( $submission['fields'][ $cfg['subscribe_if'] ] ) ? trim( (string) $submission['fields'][ $cfg['subscribe_if'] ] ) : '';
-			return '' !== $v && ! in_array( strtolower( $v ), array( '0', 'no', 'false' ), true );
-		}
-		return true;
+		return parent::wants_subscription( $submission, $cfg );
 	}
 
 	/** After the contact is saved: subscribe if this form has a newsletter. */

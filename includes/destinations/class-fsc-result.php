@@ -14,6 +14,9 @@ class FSC_Result {
 	public $code;
 	public $retryable;
 
+	/** On purpose not sent (for example: the sign-up box was left empty). */
+	public $skipped = false;
+
 	public function __construct( $ok, $message = '', $code = 0, $retryable = false ) {
 		$this->ok        = (bool) $ok;
 		$this->message   = (string) $message;
@@ -27,6 +30,13 @@ class FSC_Result {
 
 	public static function fail( $message, $code = 0, $retryable = false ) {
 		return new self( false, $message, $code, $retryable );
+	}
+
+	/** This destination doesn't apply to this submission: nothing was sent, and nothing is wrong. */
+	public static function skip( $message ) {
+		$r          = new self( false, $message );
+		$r->skipped = true;
+		return $r;
 	}
 
 	/**

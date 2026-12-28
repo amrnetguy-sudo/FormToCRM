@@ -3,7 +3,7 @@
  * Form Sync Pro licence, updates and requests to the owner.
  *
  * Form Sync is free with Google Sheets. A Form Sync Pro licence key (FSC-XXXXX-XXXXX-XXXXX-XXXXX, bought from the
- * store) unlocks the Pro destinations (Mailchimp, HubSpot, Zapier / webhooks) and the "Request a connection" button.
+ * store) unlocks the Pro destinations (Mailchimp, HubSpot, Kit, ActiveCampaign, Zapier / webhooks) and the "Request a connection" button.
  * Settings of Pro destinations are always kept, with or without a licence.
  *
  * - The key is checked with the store once a day in the background (never on page load). If the store can't be

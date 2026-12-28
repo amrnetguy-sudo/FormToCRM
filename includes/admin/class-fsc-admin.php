@@ -194,6 +194,11 @@ class FSC_Admin {
 						<?php endif; ?>
 						<?php if ( 'google_sheets' === $slug ) : ?>
 							<textarea name="cred[<?php echo esc_attr( $slug ); ?>]" rows="4" class="large-text code" autocomplete="off" placeholder="<?php esc_attr_e( 'Paste a new JSON key to replace the saved one', 'form-sync-core' ); ?>"></textarea>
+						<?php elseif ( $d->credential_fields() ) : ?>
+							<?php foreach ( $d->credential_fields() as $part => $part_label ) : ?>
+								<p><label><?php echo esc_html( $part_label ); ?><br>
+								<input type="<?php echo 'url' === $part ? 'text' : 'password'; ?>" name="cred[<?php echo esc_attr( $slug ); ?>][<?php echo esc_attr( $part ); ?>]" class="regular-text" autocomplete="<?php echo 'url' === $part ? 'off' : 'new-password'; ?>" placeholder="<?php echo esc_attr( is_string( $plain ) && '' !== $plain ? __( 'Leave empty to keep the saved one', 'form-sync-core' ) : '' ); ?>"></label></p>
+							<?php endforeach; ?>
 						<?php else : ?>
 							<input type="password" name="cred[<?php echo esc_attr( $slug ); ?>]" class="regular-text" autocomplete="new-password" placeholder="<?php esc_attr_e( 'Paste a new value to replace the saved one', 'form-sync-core' ); ?>">
 						<?php endif; ?>
@@ -288,7 +293,11 @@ class FSC_Admin {
 				delete_transient( 'fsc_gs_token' );
 				continue;
 			}
-			$new = isset( $creds[ $slug ] ) ? trim( (string) $creds[ $slug ] ) : '';
+			if ( $d->credential_fields() ) {
+				$new = $d->join_credential( isset( $creds[ $slug ] ) ? (array) $creds[ $slug ] : array() );
+			} else {
+				$new = isset( $creds[ $slug ] ) && is_scalar( $creds[ $slug ] ) ? trim( (string) $creds[ $slug ] ) : '';
+			}
 			if ( '' !== $new ) {
 				$valid = $d->validate_credential( $new );
 				if ( is_wp_error( $valid ) ) {
@@ -446,6 +455,8 @@ class FSC_Admin {
 					$suggest = array( FSC_Dest_Mailchimp::EMAIL_FIELD, 'FNAME', 'LNAME', 'PHONE' );
 				} elseif ( 'hubspot' === $slug ) {
 					$suggest = array( 'email', 'firstname', 'lastname', 'phone', 'company', 'message' );
+				} else {
+					$suggest = $d->suggested_fields();
 				}
 				?>
 				<div class="fsc-card fsc-chain-item" data-slug="<?php echo esc_attr( $slug ); ?>">
@@ -645,6 +656,12 @@ class FSC_Admin {
 		}
 
 		$warn = $errors;
+		foreach ( $chain as $slug ) {
+			if ( ! $all[ $slug ]->is_locked() ) {
+				$warn[] = $all[ $slug ]->config_warning( $dest[ $slug ] );
+			}
+		}
+		$warn = array_filter( $warn );
 		if ( in_array( 'webhook', $chain, true ) && empty( $dest['webhook']['url'] ) && ! $all['webhook']->is_locked() ) {
 			$warn[] = __( 'Zapier / webhook: paste the webhook address for this form.', 'form-sync-core' );
 		}

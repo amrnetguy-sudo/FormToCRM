@@ -18,6 +18,8 @@ class FSC_Settings {
 		'google_sheets' => 'FSC_GOOGLE_SERVICE_ACCOUNT_JSON',
 		'mailchimp'     => 'FSC_MAILCHIMP_API_KEY',
 		'hubspot'       => 'FSC_HUBSPOT_TOKEN',
+		'kit'            => 'FSC_KIT_API_KEY',
+		'activecampaign' => 'FSC_ACTIVECAMPAIGN_API',
 	);
 
 	public static function defaults() {
@@ -26,6 +28,8 @@ class FSC_Settings {
 				'google_sheets' => false,
 				'mailchimp'     => false,
 				'hubspot'       => false,
+				'kit'            => false,
+				'activecampaign' => false,
 				'webhook'       => false,
 			),
 			'retry'      => array(

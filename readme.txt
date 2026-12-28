@@ -1,18 +1,18 @@
 === Form Sync Core ===
 Contributors: amrnetguy
-Tags: formidable, divi, google sheets, mailchimp, hubspot, zapier
+Tags: formidable, divi, google sheets, mailchimp, hubspot, kit, activecampaign, zapier
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Send form submissions (Formidable Forms and Divi's contact form) to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot and Zapier / webhooks.
+Send form submissions (Formidable Forms and Divi's contact form) to Google Sheets, with retries, status tracking and a safe manual purge. Form Sync Pro adds Mailchimp, HubSpot, Kit, ActiveCampaign and Zapier / webhooks.
 
 == Description ==
 
-**Free:** Google Sheets. **Form Sync Pro** (licence key from the store): Mailchimp, HubSpot, Zapier / webhooks (also Make, n8n or any https address), "Request a connection" to ask for another service, and AI assistant support (WordPress abilities, for example through WPVibe). Enter the key in Form Sync > Get Pro. Without an active licence, Pro destinations are paused: their settings stay saved, new submissions are recorded as "needs Pro" and can be retried once the licence is active.
+**Free:** Google Sheets. **Form Sync Pro** (licence key from the store): Mailchimp, HubSpot, Kit (ConvertKit), ActiveCampaign, Zapier / webhooks (also Make, n8n or any https address), "Request a connection" to ask for another service, and AI assistant support (WordPress abilities, for example through WPVibe). Enter the key in Form Sync > Get Pro. Without an active licence, Pro destinations are paused: their settings stay saved, new submissions are recorded as "needs Pro" and can be retried once the licence is active.
 
 
 * Pick the destinations for each form and the order they run in.
@@ -23,7 +23,7 @@ Send form submissions (Formidable Forms and Divi's contact form) to Google Sheet
 * Status screen: Success / Pending / Failed per form, last error, "Retry now".
 * Manual purge: deletes only submissions delivered to every destination, after you confirm. Pending and Failed are always kept. Nothing is ever deleted automatically.
 * Your form's notification emails are not changed.
-* Mailchimp contacts who unsubscribed are never re-subscribed.
+* People who unsubscribed in Mailchimp, HubSpot, Kit or ActiveCampaign are never re-subscribed.
 
 == Installation ==
 
@@ -38,6 +38,8 @@ Keys can also go in wp-config.php instead of the database:
     define( 'FSC_GOOGLE_SERVICE_ACCOUNT_JSON', '{...json key...}' );
     define( 'FSC_MAILCHIMP_API_KEY', 'xxxx-us21' );
     define( 'FSC_HUBSPOT_TOKEN', 'pat-...' );
+    define( 'FSC_KIT_API_KEY', 'kit_...' );
+    define( 'FSC_ACTIVECAMPAIGN_API', 'https://youraccount.api-us1.com|key' );
 
 Keys saved in the database are encrypted with your site's WordPress salts. If you change the salts, paste the keys again.
 
@@ -52,7 +54,8 @@ This plugin sends form data only to the services you turn on and connect to a fo
 * Google Sheets API and Google OAuth (sheets.googleapis.com, oauth2.googleapis.com): appends a row with the mapped fields to your sheet. Google Terms: https://policies.google.com/terms Privacy: https://policies.google.com/privacy
 * Mailchimp Marketing API (<dc>.api.mailchimp.com): adds or updates the contact in your audience. Terms: https://mailchimp.com/legal/terms/ Privacy: https://www.intuit.com/privacy/statement/
 * HubSpot CRM and Communication Preferences APIs (api.hubapi.com): creates or updates the contact and, if you pick a newsletter for the form, subscribes them to it. Terms: https://legal.hubspot.com/terms-of-service Privacy: https://legal.hubspot.com/privacy-policy
-
+* Kit API (api.kit.com): adds or updates the subscriber and, if you pick them, adds a Kit form and tag. Terms: https://kit.com/terms Privacy: https://kit.com/privacy
+* ActiveCampaign API (the address of your own account): adds or updates the contact and, if you pick them, adds a list and tag. Terms: https://www.activecampaign.com/legal/terms-of-service Privacy: https://www.activecampaign.com/legal/privacy-policy
 * Zapier / webhooks (Pro): posts the submission as JSON to the address you paste for a form (for example hooks.zapier.com). Zapier Terms: https://zapier.com/legal Privacy: https://zapier.com/privacy
 * The plugin's store (tech.amrnetguy.com): once a day asks for updates and, with a licence key, checks the licence. Sends only the plugin version, this site's address and the key. "Request a connection" (Pro) sends what you type into it, through the store, to the plugin's author.
 
@@ -80,6 +83,11 @@ Divi's Contact Form module, on pages, in Theme Builder headers, bodies and foote
 Uninstalling removes keys and settings. Sync tables are removed only if FSC_REMOVE_DATA_ON_UNINSTALL is true in wp-config.php. Form entries are never touched.
 
 == Changelog ==
+
+= 1.1.0 =
+* New (Pro): Kit, formerly ConvertKit. Adds people to a Kit form with its confirmation email (double opt-in), or subscribes them right away; optional tag and custom fields.
+* New (Pro): ActiveCampaign. Creates or updates the contact, with custom fields, and optionally adds a list and a tag.
+* Both can sign people up only when a checkbox on the form is ticked, and never re-subscribe anyone who unsubscribed.
 
 = 1.0.1 =
 * Fix: saved connections and the licence key keep working when the site's WordPress security keys (salts) change, for example through a security plugin. Form Sync keeps its own key in a small file in wp-content (form-sync-key-1.php); keep that file when you move the site.
