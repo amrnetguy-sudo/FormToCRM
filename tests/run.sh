@@ -42,7 +42,13 @@ expect "global library form" $(id useglobal) "submit_n=0&f[email]=amy@example.co
 expect "Divi 4 form, quotes not slashed" $D "submit4_n=0&f[name]=O'Neil&f[email]=amy@example.com" p$D-1 "\"O'Neil\""
 wp eval-file $P/edits.php "$IDS" || FAIL=1
 wp eval-file $P/trial.php || FAIL=1
+wp eval-file $P/help.php || FAIL=1
 wp eval-file $P/abilities.php || FAIL=1
+# Saved secrets survive new WordPress salts: update from an older version, two changes, then both copies of the key lost.
+new_salts() { docker exec $WEB sed -i -E "s/^(define\( *'([A-Z_]+_(KEY|SALT))',).*/\1 '\2-$(head -c 32 /dev/urandom | base64 | tr -d /+=)' );/" /var/www/html/wp-config.php; } # WordPress ignores values used twice.
+for s in old updated new_salts changed new_salts again new_salts lost uninstall; do
+  if [ $s = new_salts ]; then new_salts; else wp eval-file $P/secrets.php $s || FAIL=1; fi
+done
 LOG=$(docker exec $WEB sh -c 'cat /var/www/html/wp-content/debug.log 2>/dev/null' || true)
 if grep -q form-sync-core <<<"$LOG"; then echo "FAIL debug.log:"; grep form-sync-core <<<"$LOG" | sort -u | head; FAIL=1; else echo "ok   clean debug.log"; fi
 [ $FAIL = 0 ] && echo "All passed" || { echo "Failed"; exit 1; }
