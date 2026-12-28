@@ -29,7 +29,7 @@ class FSC_Dest_Mailchimp extends FSC_Destination {
 	}
 
 	public function credential_help() {
-		return __( 'Mailchimp API key (Profile > Extras > API keys). It ends with your datacenter, for example -us21.', 'form-sync-core' );
+		return __( 'Mailchimp API key (Profile > Extras > API keys). It ends with your datacenter, for example -us21. Keys made since June 22, 2026 stop working after one year, so note the date and paste a new one in time.', 'form-sync-core' );
 	}
 
 	public static function datacenter( $key ) {

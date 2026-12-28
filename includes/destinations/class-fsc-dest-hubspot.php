@@ -27,7 +27,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	}
 
 	public function credential_help() {
-		return __( 'Private App access token (Settings > Integrations > Private Apps, or Development > Legacy apps). Scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.schemas.contacts.read. For newsletters also add communication_preferences.read_write (or subscriptions-definition-read, subscriptions-status-read and subscriptions-status-write).', 'form-sync-core' );
+		return __( 'HubSpot service key (Development > Keys > Service keys). Scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.schemas.contacts.read. For newsletters also add communication_preferences.read and communication_preferences.write, or, if HubSpot lists these instead, subscriptions-definition-read, subscriptions-status-read and subscriptions-status-write. The access token of a private app you made earlier works too.', 'form-sync-core' );
 	}
 
 	private function headers() {
@@ -50,7 +50,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	 */
 	public function subscription_types( $fresh = false ) {
 		if ( '' === $this->credential() ) {
-			return new WP_Error( 'fsc_hs', 'HubSpot access token is missing.' );
+			return new WP_Error( 'fsc_hs', 'HubSpot key is missing.' );
 		}
 		$cached = $fresh ? false : get_transient( 'fsc_hs_subs' );
 		if ( is_array( $cached ) ) {
@@ -91,14 +91,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 				'help'    => __( 'People who send this form are subscribed to this HubSpot newsletter (subscription type). Make one per website in HubSpot: Settings > Marketing > Email > Subscriptions. Anyone who unsubscribed is never re-subscribed.', 'form-sync-core' ),
 			);
 		}
-		$fields[] = array(
-			'key'     => 'subscribe_if',
-			'label'   => __( 'Only subscribe when this field is filled in', 'form-sync-core' ),
-			'type'    => 'select',
-			'options' => array( '' => __( 'Always (newsletter signup form)', 'form-sync-core' ) ) + array_diff_key( $field_keys, FSC_Plugin::meta_field_keys() ),
-			'default' => '',
-			'help'    => __( 'For a contact form with an "also sign me up" checkbox, pick that checkbox here.', 'form-sync-core' ),
-		);
+		$fields[] = $this->subscribe_if_field( $field_keys, __( 'Only subscribe when this field is filled in', 'form-sync-core' ), __( 'For a contact form with an "also sign me up" checkbox, pick that checkbox here.', 'form-sync-core' ) );
 		$fields[] = array(
 			'key'     => 'legal_basis',
 			'label'   => __( 'Legal basis (for HubSpot GDPR settings)', 'form-sync-core' ),
@@ -204,15 +197,11 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 	}
 
 	/** Should this submission be subscribed, given the form's newsletter settings? */
-	private function wants_subscription( $submission, $cfg ) {
+	protected function wants_subscription( $submission, $cfg ) {
 		if ( empty( $cfg['subscription_id'] ) || '' === preg_replace( '/[^0-9]/', '', (string) $cfg['subscription_id'] ) ) {
 			return false;
 		}
-		if ( ! empty( $cfg['subscribe_if'] ) ) {
-			$v = isset( $submission['fields'][ $cfg['subscribe_if'] ] ) ? trim( (string) $submission['fields'][ $cfg['subscribe_if'] ] ) : '';
-			return '' !== $v && ! in_array( strtolower( $v ), array( '0', 'no', 'false' ), true );
-		}
-		return true;
+		return parent::wants_subscription( $submission, $cfg );
 	}
 
 	/** After the contact is saved: subscribe if this form has a newsletter. */
@@ -306,7 +295,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 
 	public function send( $submission, $cfg ) {
 		if ( '' === $this->credential() ) {
-			return FSC_Result::fail( 'HubSpot access token is missing.', 0, false );
+			return FSC_Result::fail( 'HubSpot key is missing.', 0, false );
 		}
 		$props = $this->mapped_values( $submission, $cfg );
 		if ( empty( $props ) ) {
@@ -388,7 +377,7 @@ class FSC_Dest_HubSpot extends FSC_Destination {
 
 	public function test_connection() {
 		if ( '' === $this->credential() ) {
-			return FSC_Result::fail( 'HubSpot access token is missing.' );
+			return FSC_Result::fail( 'HubSpot key is missing.' );
 		}
 		$resp = $this->request( 'GET', self::API . 'objects/contacts?limit=1', array( 'headers' => $this->headers() ) );
 		if ( 200 === $this->code( $resp ) ) {

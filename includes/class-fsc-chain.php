@@ -156,7 +156,10 @@ class FSC_Chain {
 			// Only mask what the visitor typed, not Form Sync's own fields (form name, website).
 			$message = FSC_Util::redact( $result->message, $normalized ? array_diff_key( $normalized['fields'], FSC_Plugin::meta_field_keys() ) : array() );
 
-			if ( $result->ok ) {
+			if ( $result->skipped ) {
+				$status = 'na';
+				$next   = null;
+			} elseif ( $result->ok ) {
 				$status = 'success';
 				$next   = null;
 			} elseif ( ! $result->retryable || $attempt >= $max ) {
@@ -181,7 +184,7 @@ class FSC_Chain {
 				),
 				array( 'id' => $st->id )
 			);
-			FSC_Submission::log( $sub_id, $st->destination, $attempt, $result->ok ? 'success' : ( 'failed' === $status ? 'failed' : 'retry' ), $result->code, $result->ok ? '' : $message );
+			FSC_Submission::log( $sub_id, $st->destination, $attempt, in_array( $status, array( 'success', 'failed', 'na' ), true ) ? $status : 'retry', $result->code, $result->ok ? '' : $message );
 		}
 
 		FSC_Submission::recalculate( $sub_id );
