@@ -34,6 +34,7 @@ class FSC_Plugin {
 	}
 
 	private function boot() {
+		FSC_Crypto::init();
 		FSC_DB::maybe_upgrade();
 		FSC_Chain::init();
 		FSC_Purge::init();

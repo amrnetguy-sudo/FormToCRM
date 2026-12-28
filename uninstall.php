@@ -33,6 +33,8 @@ if ( defined( 'FSC_REMOVE_DATA_ON_UNINSTALL' ) && FSC_REMOVE_DATA_ON_UNINSTALL )
 	foreach ( array( 'submissions', 'dest_status', 'log', 'purges' ) as $t ) {
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}fsc_{$t}" ); // phpcs:ignore WordPress.DB
 	}
+	require_once __DIR__ . '/includes/class-fsc-crypto.php';
+	FSC_Crypto::forget(); // Kept with the tables, because it also opens the submissions in them.
 	delete_option( 'fsc_db_version' );
 	delete_option( 'fsc_installed_at' );
 }
